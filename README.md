@@ -4,6 +4,9 @@ Geotran is designed to work with a variety of geospatial data formats, including
 
 Geotran is widely used in the geospatial industry, research, and open-source communities for developing geospatial applications, performing spatial analysis, and modeling complex geospatial phenomena.        
 
-```from geotran import raster
+Example:     
 
-raster.plot('RGB.byte.tif')```
+```
+from geotran import raster
+
+raster.plot('RGB.byte.tif') 
