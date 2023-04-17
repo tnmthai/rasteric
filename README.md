@@ -3,3 +3,7 @@ The Python Geospatial Library, Geotran, is a comprehensive toolkit for geospatia
 Geotran is designed to work with a variety of geospatial data formats, including shapefiles, GeoJSON, and raster data. It also supports integration with popular geospatial tools and platforms, such as QGIS, GDAL, and ArcGIS.     
 
 Geotran is widely used in the geospatial industry, research, and open-source communities for developing geospatial applications, performing spatial analysis, and modeling complex geospatial phenomena.        
+
+```from geotran import raster
+
+raster.plot('RGB.byte.tif')```
