@@ -1,4 +1,7 @@
 from math import radians, cos, sin, asin, sqrt
+import rasterio
+from matplotlib import pyplot
+
 def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
 
     # Convert decimal degrees to radians
@@ -11,3 +14,8 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     c = 2 * asin(sqrt(a))
     r = 6371 # Radius of earth in kilometers
     return c * r
+
+def geoplot(file):
+    src = rasterio.open(file)
+    pyplot.imshow(src.read(1), cmap='pink')
+    pyplot.show()
