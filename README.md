@@ -10,3 +10,7 @@ Example:
 from geotran import raster
 
 raster.plot('RGB.byte.tif') 
+
+raster.plot_contour('RGB.byte.tif')
+
+raster.plot_hist('RGB.byte.tif',100)
