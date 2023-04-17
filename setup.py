@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 setup(
     name='geotran',
     packages=find_packages(include=['geotran']),
-    version='0.0.4',
+    version='0.0.6',
     description='Python Geospatial Library',
     author='Thai Tran',
     license='MIT',
