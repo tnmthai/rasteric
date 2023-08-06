@@ -9,9 +9,38 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-def plot(file):
+from math import radians, cos, sin, asin, sqrt
+import rasterio
+from matplotlib import pyplot
+from rasterio.plot import show
+from rasterio.plot import show_hist
+from rasterio.mask import mask
+from shapely.geometry import Point
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+
+
+def normalise(array):
+    min = np.percentile(array, 0.5)  
+    max = np.percentile(array, 99.5)    
+    norm = (array - min) / (max-min)
+    norm[norm<0.0] = 0.0
+    norm[norm>1.0] = 1.0
+    return norm
+
+def plot(file, bands=(3, 2, 1),cmap='viridis', title='Raster photo',ax=ax):
     src = rasterio.open(file)
-    show(src)
+    if len(bands) == 3:
+        image_data = src.read(bands)
+    elif len(bands) == 1:
+        image_data = src.read(bands)
+    else:
+        raise ValueError("You must provide 1 or 3 bands to display.")
+    image_data[image_data == 65536] = 0.0
+    normalized_data = np.stack([normalise(band) for band in image_data])
+
+    show(normalized_data,cmap=cmap, title=title, ax=ax)
 
 def plot_contour(file):
     src = rasterio.open(file)
@@ -25,6 +54,8 @@ def plot_hist(file, bin=50, title="Histogram"):
     show_hist(
     src, bins=bin, lw=0.0, stacked=False, alpha=0.3,
     histtype='stepfilled', title=title)
+   
+
 
     
 def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:

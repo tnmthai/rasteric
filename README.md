@@ -8,9 +8,12 @@ Example:
 
 ```
 from geotran import raster
+from matplotlib import pyplot
 
-raster.plot('RGB.byte.tif') 
 
-raster.plot_contour('RGB.byte.tif')
+fig, (axr, axg, axb) = pyplot.subplots(1,3, figsize=(21,7))
 
-raster.plot_hist('RGB.byte.tif',100)
+raster.plot('T60GVV.tif',bands=[3],ax=axr, title="Red", cmap='Reds')
+raster.plot('T60GVV.tif',bands=[2],ax=axg, title="Green", cmap="Greens")
+raster.plot('T60GVV.tif',bands=[1],ax=axb, title="Blue", cmap="Blues")
+
