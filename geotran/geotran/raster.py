@@ -8,18 +8,7 @@ from shapely.geometry import Point
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-
-from math import radians, cos, sin, asin, sqrt
-import rasterio
-from matplotlib import pyplot
-from rasterio.plot import show
-from rasterio.plot import show_hist
-from rasterio.mask import mask
-from shapely.geometry import Point
-import geopandas as gpd
-import numpy as np
-import pandas as pd
-
+fig, ax = pyplot.subplots(1, figsize=(12, 12))
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
