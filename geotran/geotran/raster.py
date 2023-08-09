@@ -9,6 +9,8 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import shutil
+from rasterio.warp import reproject, Resampling, calculate_default_transform
+
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
@@ -109,6 +111,7 @@ def extract(rf, shp):
         k += 1
         
     return gdf_extracted
+
 def stack_rasters(input_files, output_file, band_names=None):
     # Read metadata of the first file
     with rasterio.open(input_files[0]) as src0:
@@ -130,3 +133,39 @@ def stack_rasters(input_files, output_file, band_names=None):
 
     return output_file
 
+def update_band_names(input_raster, band_names):
+    with rasterio.open(input_raster, 'r+') as src:
+        src.descriptions = tuple(band_names)
+
+
+def getFeatures(geo):
+    """Function to parse features from GeoDataFrame in such a manner that rasterio wants them"""
+    import json
+    return [json.loads(geo.to_json())['features'][0]['geometry']]
+
+def clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=4326):
+    geo = gpd.read_file(shapefile)
+    coords = getFeatures(geo)
+    src = rasterio.open(raster_file)
+
+    # Clip the raster with Polygon
+    out_img, out_transform = mask(dataset=src, shapes=coords, crop=True)
+
+    # Copy the metadata
+    out_meta = src.meta.copy()
+    band_names = src.descriptions
+
+    out_meta.update({"driver": "GTiff",
+                    "height": out_img.shape[1],
+                     "width": out_img.shape[2],
+                     "transform": out_transform,
+                     "crs": epsg_code,
+                     }
+                    )
+
+    # # save the clipped raster to Subset folder
+    with rasterio.open(output_file, "w", **out_meta) as dest:
+        dest.write(out_img)
+
+    if band_names:
+        update_band_names(output_file, band_names)
