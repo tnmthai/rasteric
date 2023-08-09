@@ -16,4 +16,15 @@ fig, (axr, axg, axb) = pyplot.subplots(1,3, figsize=(21,7))
 raster.plot('T60GVV.tif',bands=[3],ax=axr, title="Red", cmap='Reds')
 raster.plot('T60GVV.tif',bands=[2],ax=axg, title="Green", cmap="Greens")
 raster.plot('T60GVV.tif',bands=[1],ax=axb, title="Blue", cmap="Blues")
+![Alt text](image.png)
 
+input_raster_files = ['blue.tif', 'green.tif',
+                      'red.tif', 'red-edge.tif', 'nir.tif']
+output_raster_file = datetime.now().strftime("%d%m%Y%H%M%S") + "_stacked.tif"
+
+stacked_file = stack_rasters(input_raster_files, output_raster_file, band_names=[
+                             'blue', 'green', 'red', 'rededge', 'nir'])
+
+clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
+
+(more)
