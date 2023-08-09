@@ -42,11 +42,8 @@ def plot_hist(file, bin=50, title="Histogram"):
     src = rasterio.open(file)
     show_hist(
     src, bins=bin, lw=0.0, stacked=False, alpha=0.3,
-    histtype='stepfilled', title=title)
-   
+    histtype='stepfilled', title=title)  
 
-
-    
 def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
 
     # Convert decimal degrees to radians
@@ -112,3 +109,6 @@ def extract(rf, shp):
         k += 1
         
     return gdf_extracted
+def stack():
+
+    
