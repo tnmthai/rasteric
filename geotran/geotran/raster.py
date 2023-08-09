@@ -8,7 +8,7 @@ from shapely.geometry import Point
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-fig, ax = pyplot.subplots(1, figsize=(12, 12))
+import shutil
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
@@ -18,7 +18,7 @@ def normalise(array):
     norm[norm>1.0] = 1.0
     return norm
 
-def plot(file, bands=(3, 2, 1),cmap='viridis', title='Raster photo',ax=ax):
+def plot(file, bands=(3, 2, 1),cmap='viridis', title='Raster photo',ax=None):
     src = rasterio.open(file)
     if len(bands) == 3:
         image_data = src.read(bands)
@@ -109,6 +109,24 @@ def extract(rf, shp):
         k += 1
         
     return gdf_extracted
-def stack():
+def stack_rasters(input_files, output_file, band_names=None):
+    # Read metadata of the first file
+    with rasterio.open(input_files[0]) as src0:
+        meta = src0.meta
 
-    
+    # Update meta to reflect the number of layers
+    meta.update(count=len(input_files))
+
+    if band_names:
+        meta.update(nodename=','.join(band_names))
+
+    # Create the output stacked raster file
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        for idx, layer in enumerate(input_files):
+            with rasterio.open(layer) as src:
+                dst.write_band(idx + 1, src.read(1))
+                if band_names:
+                    dst.set_band_description(idx + 1, band_names[idx])
+
+    return output_file
+
