@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import shutil
 from rasterio.warp import reproject, Resampling, calculate_default_transform
-
+from shapely.geometry import Point
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
@@ -58,59 +58,6 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     c = 2 * asin(sqrt(a))
     r = 6371 # Radius of earth in kilometers
     return c * r
-
-def extract(rf, shp):
-    
-    # open shapefile as GeoDataFrame
-    gdf = gpd.read_file(shp)
-    # open raster file
-    # with rasterio.open(rf) as src:
-    src = rasterio.open(rf)
-    pixel_coords = []
-    k = 0
-    for geom in gdf.geometry:
-        if k == 0:
-            # clip the raster to the shapefile polygons
-            mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched =True)
-            
-            # create dictionary to store data for each band
-            data = {}
-            for i in range(src.count):
-                # band = clipped[i]
-                band = src.read(i+1, masked=True)[mask]
-                column_name = f'band_{i+1}'
-                data[column_name] = band.flatten()
-
-            row, col = np.where(mask == True)
-            # row, col = np.where(clipped[0] != -10000) 
-            coords = [Point(src.xy(r, c)) for r, c in zip(row, col)]
-            
-            # create a GeoDataFrame from the extracted data
-            gdf_extracted = gpd.GeoDataFrame(data, geometry=coords,crs= 32760)              
-            
-        elif k>0:
-                        
-            mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched =True)
-            
-            # create dictionary to store data for each band
-            data = {}
-            for i in range(src.count):
-                # band = clipped[i]
-                band = src.read(i+1, masked=True)[mask]
-                column_name = f'band_{i+1}'
-                data[column_name] = band.flatten()
-
-            row, col = np.where(mask == True)
-            
-            coords = [Point(src.xy(r, c)) for r, c in zip(row, col)]
-                                
-            gdf_k = gpd.GeoDataFrame(data, geometry=coords,crs= 32760)   
-            
-            gdf_extracted = pd.concat([gdf_extracted, gdf_k])
-            
-        k += 1
-        
-    return gdf_extracted
 
 def stack_rasters(input_files, output_file, band_names=None):
     # Read metadata of the first file
@@ -169,3 +116,40 @@ def clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=4326):
 
     if band_names:
         update_band_names(output_file, band_names)
+
+
+def extract(rf, shp):
+    gdf = gpd.read_file(shp)
+    src = rasterio.open(rf)
+    pixel_coords = []
+    extracted_data = []
+
+    for idx, row in gdf.iterrows():
+        geom = row.geometry
+        attributes = row.to_dict()  # Get all columns as a dictionary
+
+        mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched=True)
+        data = {}
+        for i in range(src.count):
+            band = src.read(i + 1, masked=True)[mask]
+            column_name = f'band_{i+1}'
+            data[column_name] = band.flatten()
+
+        row, col = np.where(mask == True)
+        coords = [Point(src.xy(r, c)) for r, c in zip(row, col)]
+
+        # Create a DataFrame for the extracted data
+        extracted_df = pd.DataFrame(data)
+        
+        # Include all shapefile columns as attributes
+        for key, value in attributes.items():
+            extracted_df[key] = value
+        
+        extracted_df['geometry'] = coords
+        
+        extracted_data.append(extracted_df)
+
+    gdf_extracted = pd.concat(extracted_data, ignore_index=True)
+    gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
+
+    return gdf_extracted
