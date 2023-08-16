@@ -11,6 +11,9 @@ import pandas as pd
 import shutil
 from rasterio.warp import reproject, Resampling, calculate_default_transform
 from shapely.geometry import Point
+from rasterio import transform
+from rasterio import features
+from rasterio.enums import MergeAlg
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
@@ -153,3 +156,43 @@ def extract(rf, shp):
     gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
 
     return gdf_extracted
+
+
+def savetif(output, gdf, colname='FVC', input_raster=None, resolution=10, dtype=rasterio.float32):
+    
+    bbox = gdf.total_bounds
+    xmin, ymin, xmax, ymax = bbox
+
+    if input_raster:        
+        with rasterio.open(input_raster) as src:            
+            res = src.res[0]
+    else:
+        res = resolution  # Default desired resolution
+
+    w = int(xmax - xmin) // res
+    h = int(ymax - ymin) // res
+    out_meta = {
+        "driver": "GTiff",
+        "dtype": dtype,
+        "height": h,
+        "width": w,
+        "count": 1,
+        "crs": gdf.crs,
+        "transform": transform.from_bounds(xmin, ymin, xmax, ymax, w, h),
+        "compress": 'lzw'
+    }
+    with rasterio.open(output, 'w+', **out_meta) as out:
+        out_arr = out.read(1)
+
+        # this is where we create a generator of geom, value pairs to use in rasterizing
+        shapes = ((geom, value)
+                  for geom, value in zip(gdf.geometry, gdf[colname]))
+        burned = features.rasterize(shapes, out=out_arr,
+                                    out_shape=out.shape,
+                                    transform=out.transform,
+                                    all_touched=True,
+                                    fill=255,   # background value
+                                    merge_alg=MergeAlg.replace,
+                                    dtype=dtype)
+
+        out.write_band(1, burned)
