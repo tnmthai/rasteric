@@ -201,13 +201,13 @@ def savetif(output, gdf, colname='FVC', input_raster=None, resolution=10, dtype=
 
 def combine_csv_files(path, outfile='combined_all.csv'):
     # Get a list of CSV files using glob
-    rflfiles = glob("/*.csv")
+    files = glob(path + "/*.csv")
 
     # Initialize an empty DataFrame to store the combined data
     df = pd.DataFrame()
 
     # Loop through each CSV file and combine them into df
-    for f in rflfiles:
+    for f in files:
         folder, file = os.path.split(str(f))
         # date_prefix = file[:10]
         df0 = pd.read_csv(f)
