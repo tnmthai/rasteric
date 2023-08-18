@@ -14,6 +14,8 @@ from shapely.geometry import Point
 from rasterio import transform
 from rasterio import features
 from rasterio.enums import MergeAlg
+import os
+from glob import glob
 
 def normalise(array):
     min = np.percentile(array, 0.5)  
@@ -196,3 +198,27 @@ def savetif(output, gdf, colname='FVC', input_raster=None, resolution=10, dtype=
                                     dtype=dtype)
 
         out.write_band(1, burned)
+
+def combine_csv_files(path, outfile='combined_all.csv'):
+    # Get a list of CSV files using glob
+    rflfiles = glob("/*.csv")
+
+    # Initialize an empty DataFrame to store the combined data
+    df = pd.DataFrame()
+
+    # Loop through each CSV file and combine them into df
+    for f in rflfiles:
+        folder, file = os.path.split(str(f))
+        # date_prefix = file[:10]
+        df0 = pd.read_csv(f)
+        # df0['Date'] = date_prefix
+        df = pd.concat([df, df0])
+
+    # Reset the index of the combined DataFrame
+    df.reset_index(drop=True, inplace=True)
+
+    # Print the shape of the combined DataFrame
+    print("Shape of the combined DataFrame:", df.shape)
+
+    # Save the combined DataFrame to a CSV file    
+    df.to_csv(outfile, index=False)
