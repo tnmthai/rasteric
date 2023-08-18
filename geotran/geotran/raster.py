@@ -207,11 +207,9 @@ def combine_csv_files(path, outfile='combined_all.csv'):
     df = pd.DataFrame()
 
     # Loop through each CSV file and combine them into df
-    for f in files:
-        folder, file = os.path.split(str(f))
-        # date_prefix = file[:10]
-        df0 = pd.read_csv(f)
-        # df0['Date'] = date_prefix
+    for f in files:        
+        
+        df0 = pd.read_csv(f)        
         df = pd.concat([df, df0])
 
     # Reset the index of the combined DataFrame
