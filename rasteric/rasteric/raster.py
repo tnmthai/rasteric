@@ -123,7 +123,7 @@ def clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=4326):
         update_band_names(output_file, band_names)
 
 
-def extract(rf, shp):
+def extract(rf, shp, all_touched=False):
     gdf = gpd.read_file(shp)
     src = rasterio.open(rf)
     pixel_coords = []
@@ -133,7 +133,7 @@ def extract(rf, shp):
         geom = row.geometry
         attributes = row.to_dict()  # Get all columns as a dictionary
 
-        mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched=True)
+        mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched=all_touched)
         data = {}
         for i in range(src.count):
             band = src.read(i + 1, masked=True)[mask]
