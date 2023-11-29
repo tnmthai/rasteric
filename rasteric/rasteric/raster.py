@@ -17,6 +17,17 @@ from rasterio.enums import MergeAlg
 import os
 from glob import glob
 
+def convert_path(file_path):
+    # Convert the string to a raw string (add 'r' before the string)
+    # from  "C:\Program Files\Double Commander\pixmaps" to "C:/Program Files/Double Commander/pixmaps"
+
+    file_path = r"{}".format(file_path)
+    
+    # Replace backslashes with forward slashes
+    file_path = file_path.replace("\\", "/")
+    
+    return file_path
+ 
 def normalise(array):
     min = np.percentile(array, 0.5)  
     max = np.percentile(array, 99.5)    
