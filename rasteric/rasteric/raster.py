@@ -186,47 +186,46 @@ def hist(file, bin=50, title="Histogram"):
         src, bins=bin, lw=0.0, stacked=False, alpha=0.3,
         histtype='stepfilled', title=title)
 
-
+import math
 def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     """
-    Calculates the great-circle distance between two points on the Earth 
-    specified by their longitude and latitude using the Haversine formula.
+    Calculate the great-circle distance between two points on the Earth
+    specified by their longitude and latitude.
 
     Parameters:
-    - lon1 (float): Longitude of the first point in decimal degrees.
-    - lat1 (float): Latitude of the first point in decimal degrees.
-    - lon2 (float): Longitude of the second point in decimal degrees.
-    - lat2 (float): Latitude of the second point in decimal degrees.
+    - lon1: Longitude of the first point in decimal degrees
+    - lat1: Latitude of the first point in decimal degrees
+    - lon2: Longitude of the second point in decimal degrees
+    - lat2: Latitude of the second point in decimal degrees
 
     Returns:
-    - float: The distance between the two points in kilometers.
-
-    How it works:
-    1. **Convert degrees to radians**:
-        - The function uses the `map` function to convert the input decimal degrees 
-          (longitude and latitude) to radians, as the trigonometric functions in Python 
-          use radians.
-
-    2. **Calculate differences**:
-        - The differences in longitude (`dlon`) and latitude (`dlat`) are computed.
-
-    3. **Apply the Haversine formula**:
-        - The formula calculates the distance based on the spherical shape of the Earth:
-            - `a` is computed using the sine and cosine functions for both latitudes 
-              and the difference in longitudes.
-            - `c` is calculated as the angular distance in radians.
-
-    4. **Calculate distance**:
-        - The distance is returned by multiplying the angular distance (`c`) 
-          by the Earth's radius (approximately 6371 kilometers).
-
-    Example usage:
-    distance = haversine(-73.9857, 40.7484, -118.2437, 34.0522)  # Example coordinates
+    - Distance between the two points in kilometers
     """
-    # Convert decimal degrees to radians
-    lon1, lat1, lon2, lat2 = map(radians, [lon1, la
+    
+    # Convert latitude and longitude from degrees to radians
+    lon1_rad = math.radians(lon1)
+    lat1_rad = math.radians(lat1)
+    lon2_rad = math.radians(lon2)
+    lat2_rad = math.radians(lat2)
+    
+    # Haversine formula
+    dlon = lon2_rad - lon1_rad
+    dlat = lat2_rad - lat1_rad
+    
+    a = (math.sin(dlat / 2) ** 2 +
+         math.cos(lat1_rad) * math.cos(lat2_rad) * (math.sin(dlon / 2) ** 2))
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    
+    # Radius of the Earth in kilometers (mean radius)
+    radius = 6371.0
+    
+    # Calculate the distance
+    distance = radius * c
+    
+    return distance
+import rasterio
 
-def stack_rasters(input_files, output_file, band_names=None):
+def stack(input_files, output_file, band_names=None):
     """
     Stacks multiple raster files into a single raster file, combining their 
     data into separate bands.
@@ -257,9 +256,9 @@ def stack_rasters(input_files, output_file, band_names=None):
     4. **Return Path**: Finally, the path of the created stacked raster file is returned.
 
     Example usage:
-    output_file = stack_rasters(['raster1.tif', 'raster2.tif', 'raster3.tif'], 
-                                  'stacked_output.tif', 
-                                  band_names=['Band 1', 'Band 2', 'Band 3'])
+    output_file = stack(['raster1.tif', 'raster2.tif', 'raster3.tif'], 
+                         'stacked_output.tif', 
+                         band_names=['Band 1', 'Band 2', 'Band 3'])
     """
     # Read metadata of the first file
     with rasterio.open(input_files[0]) as src0:
@@ -335,8 +334,11 @@ def getFeatures(geo):
     import json
     return [json.loads(geo.to_json())['features'][0]['geometry']]
 
+import geopandas as gpd
+import rasterio
+from rasterio.mask import mask
 
-def clipraster(raster_file, shapefile, output_file, epsg_code=4326):
+def clip(raster_file, shapefile, output_file, epsg_code=4326):
     """
     Clips a raster file using a shapefile and saves the output to a specified file.
 
@@ -352,8 +354,8 @@ def clipraster(raster_file, shapefile, output_file, epsg_code=4326):
     How it works:
     1. **Read Shapefile**: The function reads the shapefile using GeoPandas to get the geometry for clipping.
     
-    2. **Get Geometries**: It then retrieves the geometries from the GeoDataFrame using the `getFeatures` function.
-    
+    2. **Get Geometries**: It retrieves the geometries from the GeoDataFrame.
+
     3. **Open Raster**: The input raster is opened using Rasterio.
     
     4. **Clip Raster**: The raster is clipped to the shape defined in the shapefile using the `mask` function, which also returns the new transform.
@@ -363,35 +365,37 @@ def clipraster(raster_file, shapefile, output_file, epsg_code=4326):
     6. **Save Clipped Raster**: The clipped raster is saved to the specified output file.
 
     Example usage:
-    clipraster('input_raster.tif', 'clip_shape.shp', 'clipped_output.tif', epsg_code=2193)
+    clip('input_raster.tif', 'clip_shape.shp', 'clipped_output.tif', epsg_code=2193)
     """
+    # Read the shapefile to get geometries for clipping
     geo = gpd.read_file(shapefile)
-    coords = getFeatures(geo)
-    src = rasterio.open(raster_file)
+    coords = geo.geometry.values  # Get the geometries
 
-    # Clip the raster with Polygon
-    out_img, out_transform = mask(dataset=src, shapes=coords, crop=True)
+    # Open the input raster
+    with rasterio.open(raster_file) as src:
+        # Clip the raster with the shapefile's geometry
+        out_img, out_transform = mask(dataset=src, shapes=coords, crop=True)
 
-    # Copy the metadata
-    out_meta = src.meta.copy()
-    band_names = src.descriptions
+        # Copy the metadata
+        out_meta = src.meta.copy()
+        band_names = src.descriptions
 
-    out_meta.update({"driver": "GTiff",
-                      "height": out_img.shape[1],
-                      "width": out_img.shape[2],
-                      "transform": out_transform,
-                      "crs": epsg_code,
-                      }
-                     )
+        # Update metadata
+        out_meta.update({
+            "driver": "GTiff",
+            "height": out_img.shape[1],
+            "width": out_img.shape[2],
+            "transform": out_transform,
+            "crs": epsg_code,
+        })
 
     # Save the clipped raster to the specified output file
     with rasterio.open(output_file, "w", **out_meta) as dest:
         dest.write(out_img)
 
+    # Set band names if provided
     if band_names:
         bandnames(output_file, band_names)
-
-
 
 def extract(rf, shp, all_touched=False):
     """
@@ -594,7 +598,7 @@ def mergecsv(path, outfile='combined_all.csv'):
 import rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
 
-def reproject_raster(input_raster, output_raster, target_crs):
+def reproject(input_raster, output_raster, target_crs):
     """
     Reprojects a raster to a different coordinate reference system (CRS).
     

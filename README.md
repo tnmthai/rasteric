@@ -139,7 +139,7 @@ Calculates the great-circle distance between two geographical points using latit
 
 ---
 
-### stack_rasters(input_files, output_file, band_names=None)
+### stack(input_files, output_file, band_names=None)
 Stacks multiple raster files into a single multi-band raster file.
 
 **Parameters:**
@@ -166,7 +166,7 @@ Retrieves geometric features from a given geographical input.
 
 ---
 
-### clipraster(raster_file, shapefile, output_file, epsg_code=4326)
+### clip(raster_file, shapefile, output_file, epsg_code=4326)
 Clips a raster file using a shapefile polygon and exports the result to a new raster file.
 
 **Parameters:**
@@ -209,7 +209,7 @@ Combines multiple CSV files from a specified directory into a single CSV file.
 
 ---
 
-### reproject_raster(input_raster, output_raster, target_crs)
+### reproject(input_raster, output_raster, target_crs)
 Reprojects a raster to a different coordinate reference system (CRS).
 
 **Parameters:**
