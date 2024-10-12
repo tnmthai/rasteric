@@ -633,13 +633,6 @@ def reproject(input_raster, output_raster, target_crs):
                     dst_crs=target_crs,
                     resampling=Resampling.nearest
                 )
-import numpy as np
-
-import rasterio
-import numpy as np
-
-import rasterio
-import numpy as np
 
 def ndvi(raster_file, output_file, red_band=3, nir_band=4):
     """
@@ -675,14 +668,18 @@ def ndvi(raster_file, output_file, red_band=3, nir_band=4):
     # Calculate NDVI
     ndvi = (nir - red) / (nir + red)
 
-    # Handle NaN values by setting them to 0 (optional)
-    ndvi = np.nan_to_num(ndvi, nan=0.0)
+    # Handle NaN values by setting them to -10
+    ndvi = np.nan_to_num(ndvi, nan=-10.0)
+
+    # Set NDVI values > 1 or < -1 to -10
+    ndvi[(ndvi > 1) | (ndvi < -1)] = -10
 
     # Save the NDVI as a raster file
     with rasterio.open(output_file, 'w', **meta) as dst:
         dst.write(ndvi, 1)  # Write NDVI to the first band
 
     return output_file
+
 
 
 
