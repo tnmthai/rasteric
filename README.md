@@ -71,7 +71,7 @@ raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
 
 ```
 
-![Example Image](image.png)
+![Example Image](https://github.com/tnmthai/geotran/blob/main/image.png)
 ```python
 clipraster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
 ```
