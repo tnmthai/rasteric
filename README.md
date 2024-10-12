@@ -1,7 +1,7 @@
 
-# Rasteric: A Comprehensive Geospatial Toolkit
+# Rasteric: A Comprehensive Geospatial Library
 
-**Rasteric** is a comprehensive toolkit for geospatial data preprocessing, analysis, and modeling. It provides a variety of functions for transforming and manipulating geospatial data, including:
+**Rasteric** is a comprehensive library for geospatial data preprocessing, analysis, and modeling. It provides a variety of functions for transforming and manipulating geospatial data, including:
 
 - Data normalization with `norm()`
 - Resampling using `resample()`
