@@ -16,6 +16,7 @@ from rasterio import features
 from rasterio.enums import MergeAlg
 import os
 from glob import glob
+from rasterstats import zonal_stats
 
 def convpath(file_path):
     """
@@ -634,29 +635,57 @@ def reproject(input_raster, output_raster, target_crs):
                 )
 import numpy as np
 
-def ndvi(red_band, nir_band):
+import rasterio
+import numpy as np
+
+import rasterio
+import numpy as np
+
+def ndvi(raster_file, output_file, red_band=3, nir_band=4):
     """
-    Calculates the Normalized Difference Vegetation Index (NDVI) from red and near-infrared (NIR) bands.
-    
+    Calculates the Normalized Difference Vegetation Index (NDVI) from red and near-infrared (NIR) bands
+    and saves the output as a raster file.
+
     Parameters:
-    red_band (numpy array): The red band values of the raster.
-    nir_band (numpy array): The near-infrared (NIR) band values of the raster.
-    
+    raster_file (str): Path to the input raster file containing the bands.
+    output_file (str): Path to the output raster file where the NDVI values will be saved.
+    red_band (int, optional): The band index for the red band (1-based index). Default is 3.
+    nir_band (int, optional): The band index for the near-infrared (NIR) band (1-based index). Default is 4.
+
     Returns:
-    numpy array: The NDVI values.
+    str: The path to the output NDVI raster file.
     """
+    # Open the raster file
+    with rasterio.open(raster_file) as src:
+        # Read the specified bands (note that rasterio uses 1-based indexing)
+        red = src.read(red_band)
+        nir = src.read(nir_band)
+
+        # Prepare metadata for the output NDVI raster
+        meta = src.meta.copy()
+        meta.update({
+            'count': 1,                  # Only one band for NDVI
+            'dtype': 'float32',          # Set the data type for NDVI
+            'compress': 'lzw',           # Optional: compression method
+        })
+
     # Avoid division by zero
     np.seterr(divide='ignore', invalid='ignore')
-    
+
     # Calculate NDVI
-    ndvi = (nir_band - red_band) / (nir_band + red_band)
-    
+    ndvi = (nir - red) / (nir + red)
+
     # Handle NaN values by setting them to 0 (optional)
     ndvi = np.nan_to_num(ndvi, nan=0.0)
-    
-    return ndvi
-import geopandas as gpd
-from rasterstats import zonal_stats
+
+    # Save the NDVI as a raster file
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        dst.write(ndvi, 1)  # Write NDVI to the first band
+
+    return output_file
+
+
+
 
 def zonalstats(raster_file, vector_file, stats=['mean', 'max', 'min', 'std']):
     """

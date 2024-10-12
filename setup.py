@@ -15,8 +15,7 @@ setup(
     'pandas>=1.0',         # For data manipulation and analysis
     'scikit-image>=0.18',  # For image processing if needed
     'scikit-learn>=0.24',  # For machine learning if applicable
-    # Add any other libraries your project needs
-    ],
+    'rasterstats',],
     setup_requires=['pytest-runner'],
     tests_require=['pytest==4.4.1'],
     test_suite='tests',
