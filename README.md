@@ -20,7 +20,11 @@ raster.plot('T60GVV.tif', bands=[2], ax=axg, title="Green", cmap="Greens")
 raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
 
 ```
+<<<<<<< HEAD
 ![Example](image.png)
+=======
+![Example Image](image.png)
+>>>>>>> 70e53f8f28b142eb3583ebacadb960b9ab4a9d71
 ```python
 clipraster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
 ```
