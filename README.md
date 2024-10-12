@@ -18,25 +18,26 @@ fig, (axr, axg, axb) = pyplot.subplots(1, 3, figsize=(21, 7))
 raster.plot('T60GVV.tif', bands=[3], ax=axr, title="Red", cmap='Reds')
 raster.plot('T60GVV.tif', bands=[2], ax=axg, title="Green", cmap="Greens")
 raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
-```
-
 ![Alt text](image.png)
 
+```
+
+
 ```python
-clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
+clipraster(raster_file, shapefile, output_file, epsg_code=2193)
 ```
 
 ---
 
 ## Function Descriptions
 
-### `convert_path(file_path)`
+### `convpath(file_path)`
 Converts a Windows-style file path (with backslashes) to a Unix-style path (with forward slashes) for cross-platform compatibility.
 
 **Usage**:  
 Converts a path like `"C:\Program Files\Example"` to `"C:/Program Files/Example"`.
 
-### `normalise(array)`
+### `norm(array)`
 Applies min-max normalization to a raster array. This function adjusts pixel values so they fall between 0 and 1 based on the 0.5th and 99.5th percentiles.
 
 **Usage**:  
@@ -48,13 +49,13 @@ Displays a raster image using the specified bands. It can plot a 3-band composit
 **Usage**:  
 Visualize different bands of a satellite image or raster data with an optional colormap (`cmap`).
 
-### `plot_contour(file)`
+### `contour(file)`
 Plots a raster image with overlaid contours. Contours help visualize elevation changes or other continuous data across a surface.
 
 **Usage**:  
 Helps to better understand the topography or intensity variation in your raster data.
 
-### `plot_hist(file, bin=50, title="Histogram")`
+### `hist(file, bin=50, title="Histogram")`
 Plots a histogram of the raster values to display the distribution of pixel intensities. You can adjust the number of bins.
 
 **Usage**:  
@@ -72,13 +73,13 @@ Stacks multiple raster files into a single multi-band raster. The band names can
 **Usage**:  
 Combine several single-band raster images (e.g., one for each color channel) into one multi-band raster file.
 
-### `update_band_names(input_raster, band_names)`
+### `bandnames(input_raster, band_names)`
 Updates the names of bands in a raster file.
 
 **Usage**:  
 Modify metadata to provide meaningful descriptions for the raster bands (e.g., `Red`, `Green`, `Blue`).
 
-### `clip_raster_by_shp(raster_file, shapefile, output_file, epsg_code=4326)`
+### `clipraster_by_shp(raster_file, shapefile, output_file, epsg_code=4326)`
 Clips a raster file using a shapefile polygon and exports the result to a new raster file.
 
 **Usage**:  
