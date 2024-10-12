@@ -19,12 +19,10 @@ raster.plot('T60GVV.tif', bands=[3], ax=axr, title="Red", cmap='Reds')
 raster.plot('T60GVV.tif', bands=[2], ax=axg, title="Green", cmap="Greens")
 raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
 ![Alt text](image.png)
-
 ```
 
-
 ```python
-clipraster(raster_file, shapefile, output_file, epsg_code=2193)
+clipraster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
 ```
 
 ---
@@ -97,7 +95,7 @@ Converts vector data into a raster file and burns values from a GeoDataFrame col
 **Usage**:  
 Rasterize vector data, such as converting land cover types or vegetation indices into a raster format for analysis.
 
-### `combine_csv_files(path, outfile='combined_all.csv')`
+### `mergecsv(path, outfile='combined_all.csv')`
 Combines multiple CSV files from a specified directory into a single CSV file.
 
 **Usage**:  
