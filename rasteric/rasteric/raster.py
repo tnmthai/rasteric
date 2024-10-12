@@ -223,7 +223,7 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     distance = radius * c
     
     return distance
-import rasterio
+
 
 def stack(input_files, output_file, band_names=None):
     """
@@ -333,10 +333,6 @@ def getFeatures(geo):
     """
     import json
     return [json.loads(geo.to_json())['features'][0]['geometry']]
-
-import geopandas as gpd
-import rasterio
-from rasterio.mask import mask
 
 def clip(raster_file, shapefile, output_file, epsg_code=4326):
     """
