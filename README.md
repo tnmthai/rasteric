@@ -18,9 +18,9 @@ fig, (axr, axg, axb) = pyplot.subplots(1, 3, figsize=(21, 7))
 raster.plot('T60GVV.tif', bands=[3], ax=axr, title="Red", cmap='Reds')
 raster.plot('T60GVV.tif', bands=[2], ax=axg, title="Green", cmap="Greens")
 raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
-![Alt text](image.png)
-```
 
+```
+![Example Image](image.png)
 ```python
 clipraster_by_shp(raster_file, shapefile, output_file, epsg_code=2193)
 ```
