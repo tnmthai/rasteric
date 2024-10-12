@@ -1,11 +1,62 @@
 
-# Rasteric - Python Geospatial Library
+# Rasteric: A Comprehensive Geospatial Toolkit
 
-**Rasteric** is a comprehensive toolkit for geospatial data preprocessing, analysis, and modeling. It provides a variety of functions for transforming and manipulating geospatial data, including data normalization with norm(), resampling using resample(), and feature extraction through extract(). It also offers analytical techniques such as zonalstats() for spatial analysis, ndvi() for vegetation index calculation, and haversine() for distance calculations.
-Rasteric is designed to work with multiple geospatial data formats, including shapefiles, GeoJSON, and raster data. It provides functions like convpath() for file path handling, stack_rasters() for combining multiple rasters, and convras() for converting rasters to vector format. Visualization capabilities are supported through functions like plot(), contour(), and hist().
-The toolkit offers robust data manipulation features such as clipraster() for cropping rasters, reproject_raster() for coordinate system transformations, and bandnames() for managing raster band information. It also includes utilities like mergecsv() for combining data files and savetif() for saving processed data.
-Rasteric integrates seamlessly with popular geospatial tools and platforms, enhancing its functionality with features like getFeatures() for working with vector data and stats() for quick raster statistics.
-Widely used in the geospatial industry, research, and open-source communities, Rasteric facilitates the development of geospatial applications, performance of spatial analysis, and modeling of complex geospatial phenomena. Its diverse set of functions, including zonalstats(), ndvi(), and resample(), make it a versatile tool for a wide range of geospatial tasks.
+**Rasteric** is a comprehensive toolkit for geospatial data preprocessing, analysis, and modeling. It provides a variety of functions for transforming and manipulating geospatial data, including:
+
+- Data normalization with `norm()`
+- Resampling using `resample()`
+- Feature extraction through `extract()`
+
+It also offers analytical techniques such as:
+
+- `zonalstats()` for spatial analysis
+- `ndvi()` for vegetation index calculation
+- `haversine()` for distance calculations
+
+## Supported Data Formats
+
+Rasteric is designed to work with multiple geospatial data formats, including:
+
+- Shapefiles
+- GeoJSON
+- Raster data
+
+## Key Functions
+
+### Data Handling
+- `convpath()` for file path handling
+- `stack_rasters()` for combining multiple rasters
+- `convras()` for converting rasters to vector format
+
+### Visualization
+- `plot()` for displaying raster data
+- `contour()` for creating contour plots
+- `hist()` for histogram generation
+
+### Data Manipulation
+- `clipraster()` for cropping rasters
+- `reproject_raster()` for coordinate system transformations
+- `bandnames()` for managing raster band information
+
+### Utilities
+- `mergecsv()` for combining data files
+- `savetif()` for saving processed data
+
+## Integration and Applications
+
+Rasteric integrates seamlessly with popular geospatial tools and platforms, enhancing its functionality with features like:
+
+- `getFeatures()` for working with vector data
+- `stats()` for quick raster statistics
+
+Widely used in the geospatial industry, research, and open-source communities, Rasteric facilitates:
+
+- Development of geospatial applications
+- Performance of spatial analysis
+- Modeling of complex geospatial phenomena
+
+Its diverse set of functions, including `zonalstats()`, `ndvi()`, and `resample()`, make it a versatile tool for a wide range of geospatial tasks.
+
 ## Example:
 
 ```python
