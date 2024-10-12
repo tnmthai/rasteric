@@ -590,3 +590,224 @@ def mergecsv(path, outfile='combined_all.csv'):
     df.to_csv(outfile, index=False)
 
     return df  # Return the merged DataFrame
+
+import rasterio
+from rasterio.warp import calculate_default_transform, reproject, Resampling
+
+def reproject_raster(input_raster, output_raster, target_crs):
+    """
+    Reprojects a raster to a different coordinate reference system (CRS).
+    
+    Parameters:
+    input_raster (str): Path to the input raster file.
+    output_raster (str): Path to the output raster file.
+    target_crs (str or dict): The target CRS in a format recognized by rasterio (e.g., 'EPSG:4326').
+    
+    Returns:
+    None
+    """
+    with rasterio.open(input_raster) as src:
+        # Get the transform, width, and height of the reprojected raster
+        transform, width, height = calculate_default_transform(
+            src.crs, target_crs, src.width, src.height, *src.bounds)
+        
+        # Update metadata for the new CRS
+        kwargs = src.meta.copy()
+        kwargs.update({
+            'crs': target_crs,
+            'transform': transform,
+            'width': width,
+            'height': height
+        })
+        
+        # Reproject and write to the new file
+        with rasterio.open(output_raster, 'w', **kwargs) as dst:
+            for i in range(1, src.count + 1):
+                reproject(
+                    source=rasterio.band(src, i),
+                    destination=rasterio.band(dst, i),
+                    src_transform=src.transform,
+                    src_crs=src.crs,
+                    dst_transform=transform,
+                    dst_crs=target_crs,
+                    resampling=Resampling.nearest
+                )
+import numpy as np
+
+def ndvi(red_band, nir_band):
+    """
+    Calculates the Normalized Difference Vegetation Index (NDVI) from red and near-infrared (NIR) bands.
+    
+    Parameters:
+    red_band (numpy array): The red band values of the raster.
+    nir_band (numpy array): The near-infrared (NIR) band values of the raster.
+    
+    Returns:
+    numpy array: The NDVI values.
+    """
+    # Avoid division by zero
+    np.seterr(divide='ignore', invalid='ignore')
+    
+    # Calculate NDVI
+    ndvi = (nir_band - red_band) / (nir_band + red_band)
+    
+    # Handle NaN values by setting them to 0 (optional)
+    ndvi = np.nan_to_num(ndvi, nan=0.0)
+    
+    return ndvi
+import geopandas as gpd
+from rasterstats import zonal_stats
+
+def zonalstats(raster_file, vector_file, stats=['mean', 'max', 'min', 'std']):
+    """
+    Calculates zonal statistics for each polygon in a vector file based on the values of a raster file.
+    
+    Parameters:
+    raster_file (str): Path to the input raster file.
+    vector_file (str): Path to the input vector file (shapefile or GeoJSON).
+    stats (list): A list of statistics to calculate (default is ['mean', 'max', 'min', 'std']).
+                  Other options include 'sum', 'median', 'count', 'range', 'nodata', 'percentile_X' (where X is a number), etc.
+    
+    Returns:
+    GeoDataFrame: A GeoDataFrame containing the original vector file and the calculated statistics.
+    """
+    # Load the vector file
+    vector_data = gpd.read_file(vector_file)
+    
+    # Calculate zonal statistics
+    zone_stats = zonal_stats(vector_file, raster_file, stats=stats, geojson_out=True)
+    
+    # Convert the zonal stats into a GeoDataFrame
+    stats_gdf = gpd.GeoDataFrame.from_features(zone_stats)
+    
+    # Merge the statistics with the original vector data
+    result = vector_data.merge(stats_gdf, on='geometry', how='left')
+    
+    return result
+import rasterio
+from rasterio.features import shapes
+import geopandas as gpd
+from shapely.geometry import shape
+import numpy as np
+
+def convras(raster_file, output_shapefile, field_name='value'):
+    """
+    Converts a raster file to a vector format (polygons) and saves it as a shapefile.
+    
+    Parameters:
+    raster_file (str): Path to the input raster file.
+    output_shapefile (str): Path to save the output vector (shapefile).
+    field_name (str): The name of the attribute field in the output shapefile to store raster values (default is 'value').
+    
+    Returns:
+    None
+    """
+    # Open the raster file
+    with rasterio.open(raster_file) as src:
+        # Read the raster data
+        image = src.read(1)  # Assuming single-band raster
+        transform = src.transform
+        
+        # Mask out nodata values if any
+        mask = image != src.nodata
+
+        # Generate shapes (polygons) from the raster data
+        results = (
+            {'properties': {field_name: v}, 'geometry': s}
+            for s, v in shapes(image, mask=mask, transform=transform)
+        )
+
+        # Convert results to a list of geometries
+        geoms = list(results)
+
+    # Convert geometries to a GeoDataFrame
+    gdf = gpd.GeoDataFrame.from_features(geoms, crs=src.crs)
+    
+    # Save the vector data to a shapefile
+    gdf.to_file(output_shapefile, driver='ESRI Shapefile')
+import rasterio
+from rasterio.enums import Resampling
+
+def resample(input_raster, output_raster, scale_factor=2, resampling_method='bilinear'):
+    """
+    Resamples a raster to a different resolution using a given scale factor.
+    
+    Parameters:
+    input_raster (str): Path to the input raster file.
+    output_raster (str): Path to save the resampled raster file.
+    scale_factor (float): The scale factor by which to adjust the resolution (default is 2).
+                          Values greater than 1 increase resolution (downsampling), and
+                          values less than 1 decrease resolution (upsampling).
+    resampling_method (str): The resampling method to use (default is 'bilinear'). Other options include
+                             'nearest', 'cubic', 'lanczos', etc.
+    
+    Returns:
+    None
+    """
+    # Map resampling method to rasterio's Resampling enum
+    resampling_methods = {
+        'nearest': Resampling.nearest,
+        'bilinear': Resampling.bilinear,
+        'cubic': Resampling.cubic,
+        'lanczos': Resampling.lanczos
+    }
+
+    if resampling_method not in resampling_methods:
+        raise ValueError(f"Invalid resampling method. Choose from {list(resampling_methods.keys())}")
+
+    with rasterio.open(input_raster) as src:
+        # Calculate the new dimensions based on the scale factor
+        new_width = int(src.width * scale_factor)
+        new_height = int(src.height * scale_factor)
+        
+        # Calculate the transform for the new raster
+        new_transform = src.transform * src.transform.scale(
+            (src.width / new_width),
+            (src.height / new_height)
+        )
+
+        # Update metadata with new width, height, and transform
+        kwargs = src.meta.copy()
+        kwargs.update({
+            'width': new_width,
+            'height': new_height,
+            'transform': new_transform
+        })
+
+        # Resample and save the output raster
+        with rasterio.open(output_raster, 'w', **kwargs) as dst:
+            for i in range(1, src.count + 1):
+                # Read the data from the source
+                data = src.read(i, out_shape=(new_height, new_width), resampling=resampling_methods[resampling_method])
+                
+                # Write the resampled data to the destination
+                dst.write(data, i)
+import rasterio
+import numpy as np
+
+def stats(raster_file):
+    """
+    Calculates basic statistics (min, max, mean, std) for a raster file.
+    
+    Parameters:
+    raster_file (str): Path to the input raster file.
+    
+    Returns:
+    dict: A dictionary containing the min, max, mean, and standard deviation of the raster.
+    """
+    with rasterio.open(raster_file) as src:
+        # Read the raster data (assuming single-band raster)
+        data = src.read(1)
+        
+        # Mask out nodata values (if any)
+        data = np.ma.masked_equal(data, src.nodata)
+        
+        # Calculate statistics
+        stats = {
+            'min': np.min(data),
+            'max': np.max(data),
+            'mean': np.mean(data),
+            'std': np.std(data)
+        }
+        
+        return stats
