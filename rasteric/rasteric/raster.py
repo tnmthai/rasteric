@@ -46,6 +46,13 @@ def convpath(file_path):
     
     return file_path
 
+def normalize(data):
+    """
+    Normalize the input data to the range [0, 1].
+    """
+    min_val = np.min(data)
+    max_val = np.max(data)
+    return (data - min_val) / (max_val - min_val)
  
 def norm(array):
     """
@@ -79,47 +86,49 @@ def norm(array):
 
 def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None):
     """
-    Plots a raster image using specified bands and colormap.
+    Plots a raster image using specified bands and colormap, skipping pixel values of -10000.0 and 65536 from the plot.
+    Automatically sets vmin and vmax based on the image data.
 
     Parameters:
-    - file (str): The path to the raster file to be plotted.
-    - bands (tuple): A tuple of band indices to be displayed. 
-                     It should contain either one or three bands. Default is (3, 2, 1) for RGB.
-    - cmap (str): The colormap to be used for the plot. Default is 'viridis'.
-    - title (str): The title of the plot. Default is 'Raster photo'.
+    - file (str): The path to the raster file.
+    - bands (tuple): A tuple of band indices to be displayed.
+    - cmap (str): The colormap to be used for the plot.
+    - title (str): The title of the plot.
     - ax (matplotlib.axes.Axes, optional): An optional axes object to plot on. If not provided, a new figure and axes will be created.
-
-    How it works:
-    1. **Open the raster file**: 
-        - The function uses `rasterio.open(file)` to open the specified raster file.
-
-    2. **Read specified bands**:
-        - Depending on the length of the `bands` parameter, it reads the specified bands from the raster file using `src.read(bands)`.
-        - The function raises a `ValueError` if the number of bands provided is not 1 or 3.
-
-    3. **Handle special pixel values**:
-        - Any pixel value in the image data equal to 65536 is set to 0.0, which is likely used to handle a no-data value.
-
-    4. **Normalize the bands**:
-        - Each band is normalized using the `normalise` function, and the results are stacked together into a single array.
-
-    5. **Display the image**:
-        - The raster image is plotted using the `show` function with the specified colormap, title, and axes.
-
-    Example usage:
-    plot('T60GVV.tif', bands=(3, 2, 1), cmap='Reds', title='Raster RGB Image')
     """
+    # Open the raster file
     src = rasterio.open(file)
-    if len(bands) == 3:
+    
+    # Read specified bands
+    if len(bands) >= 3:
         image_data = src.read(bands)
     elif len(bands) == 1:
         image_data = src.read(bands)
     else:
         raise ValueError("You must provide 1 or 3 bands to display.")
-    image_data[image_data == 65536] = 0.0
-    normalized_data = np.stack([norm(band) for band in image_data])
+    
+    # Mask special pixel values
+    image_data = np.ma.masked_where((image_data == -10000.0) | (image_data == 65536.0), image_data)
 
-    show(normalized_data, cmap=cmap, title=title, ax=ax)
+    # Set vmin and vmax based on the non-masked data
+    vmin = np.min(image_data)
+    vmax = np.max(image_data)
+
+    # Check if values are in range (0, 1)
+    if np.all((image_data >= 0) & (image_data <= 1)):
+        # No need to normalize
+        normalized_data = image_data
+    else:
+        # Normalize the bands if they are outside the range
+        normalized_data = np.stack([normalize(band) for band in image_data])
+    
+    # Create a new figure if no axes are provided
+    
+    
+    # Plot the raster data with calculated vmin and vmax
+    show(normalized_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
+    
+
 
 
 def contour(file):
@@ -322,7 +331,8 @@ def getFeatures(geo):
     import json
     return [json.loads(geo.to_json())['features'][0]['geometry']]
 
-def clip(raster_file, shapefile, output_file, epsg_code=4326):
+    
+def clip(raster_file, shapefile, output_file, epsg_code=None):
     """
     Clips a raster file using a shapefile and saves the output to a specified file.
 
@@ -330,26 +340,11 @@ def clip(raster_file, shapefile, output_file, epsg_code=4326):
     - raster_file (str): Path to the input raster file.
     - shapefile (str): Path to the shapefile used for clipping.
     - output_file (str): Path to the output file where the clipped raster will be saved.
-    - epsg_code (int, optional): EPSG code for the coordinate reference system of the output. Default is 4326 (WGS84).
+    - epsg_code (int, optional): EPSG code for the coordinate reference system of the output.
+      If None, the EPSG code of the input file will be used.
 
     Returns:
     - None: The function saves the clipped raster to the specified output file.
-
-    How it works:
-    1. **Read Shapefile**: The function reads the shapefile using GeoPandas to get the geometry for clipping.
-    
-    2. **Get Geometries**: It retrieves the geometries from the GeoDataFrame.
-
-    3. **Open Raster**: The input raster is opened using Rasterio.
-    
-    4. **Clip Raster**: The raster is clipped to the shape defined in the shapefile using the `mask` function, which also returns the new transform.
-    
-    5. **Update Metadata**: The metadata of the original raster is copied and updated to reflect the new dimensions and CRS.
-    
-    6. **Save Clipped Raster**: The clipped raster is saved to the specified output file.
-
-    Example usage:
-    clip('input_raster.tif', 'clip_shape.shp', 'clipped_output.tif', epsg_code=2193)
     """
     # Read the shapefile to get geometries for clipping
     geo = gpd.read_file(shapefile)
@@ -364,13 +359,17 @@ def clip(raster_file, shapefile, output_file, epsg_code=4326):
         out_meta = src.meta.copy()
         band_names = src.descriptions
 
+        # Use the input raster's EPSG code if epsg_code is None
+        if epsg_code is None:
+            epsg_code = src.crs.to_epsg()
+
         # Update metadata
         out_meta.update({
             "driver": "GTiff",
             "height": out_img.shape[1],
             "width": out_img.shape[2],
             "transform": out_transform,
-            "crs": epsg_code,
+            "crs": f"EPSG:{epsg_code}",
         })
 
     # Save the clipped raster to the specified output file
@@ -380,6 +379,7 @@ def clip(raster_file, shapefile, output_file, epsg_code=4326):
     # Set band names if provided
     if band_names:
         bandnames(output_file, band_names)
+
 
 def extract(rf, shp, all_touched=False):
     """
