@@ -84,7 +84,12 @@ def norm(array):
     norm[norm > 1.0] = 1.0
     return norm
 
-def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None):
+def brighten(image, brightness_factor):
+    """Brighten the normalized image by scaling pixel values."""
+    brightened_image = np.clip(image * brightness_factor, 0, 1)  # Clip to [0, 1]
+    return brightened_image
+
+def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None, brightness_factor=4):
     """
     Plots a raster image using specified bands and colormap, skipping pixel values of -10000.0 and 65536 from the plot.
     Automatically sets vmin and vmax based on the image data.
@@ -95,39 +100,38 @@ def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None):
     - cmap (str): The colormap to be used for the plot.
     - title (str): The title of the plot.
     - ax (matplotlib.axes.Axes, optional): An optional axes object to plot on. If not provided, a new figure and axes will be created.
+    - brightness_factor (float): Factor to adjust brightness of the image (default is 1, meaning no change).
     """
     # Open the raster file
-    src = rasterio.open(file)
-    
-    # Read specified bands
-    if len(bands) >= 3:
-        image_data = src.read(bands)
-    elif len(bands) == 1:
-        image_data = src.read(bands)
-    else:
-        raise ValueError("You must provide 1 or 3 bands to display.")
-    
-    # Mask special pixel values
-    image_data = np.ma.masked_where((image_data == -10000.0) | (image_data == 65536.0), image_data)
+    with rasterio.open(file) as src:
+        # Read specified bands
+        if len(bands) == 3:
+            image_data = src.read(bands)
+        elif len(bands) == 1:
+            image_data = src.read(bands)
+        else:
+            raise ValueError("You must provide 1 or 3 bands to display.")
 
-    # Set vmin and vmax based on the non-masked data
-    vmin = np.min(image_data)
-    vmax = np.max(image_data)
+        # Mask special pixel values
+        image_data = np.ma.masked_where((image_data == -10000.0) | (image_data == 65536.0), image_data)
 
-    # Check if values are in range (0, 1)
-    if np.all((image_data >= 0) & (image_data <= 1)):
-        # No need to normalize
-        normalized_data = image_data
-    else:
-        # Normalize the bands if they are outside the range
-        normalized_data = np.stack([normalize(band) for band in image_data])
-    
-    # Create a new figure if no axes are provided
-    
-    
+        # Set vmin and vmax based on the non-masked data
+        vmin = np.min(image_data)
+        vmax = np.max(image_data)
+
+        # Normalize the bands if they are outside the range [0, 1]
+        normalized_data = np.stack([normalize(band) for band in image_data]) if np.any((image_data < 0) | (image_data > 1)) else image_data
+
+        # Brighten the normalized data
+        brightened_data = np.stack([brighten(band, brightness_factor) for band in normalized_data])
+
+
     # Plot the raster data with calculated vmin and vmax
-    show(normalized_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
-    
+    show(brightened_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
+
+
+
+ 
 
 
 
