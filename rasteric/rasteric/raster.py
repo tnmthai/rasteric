@@ -129,12 +129,6 @@ def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None, b
     # Plot the raster data with calculated vmin and vmax
     show(brightened_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
 
-
-
- 
-
-
-
 def contour(file):
     """
     Plots contour lines on a raster image.
