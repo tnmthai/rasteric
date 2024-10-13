@@ -115,9 +115,7 @@ def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None, b
         # Mask special pixel values
         image_data = np.ma.masked_where((image_data == -10000.0) | (image_data == 65536.0), image_data)
 
-        # Set vmin and vmax based on the non-masked data
-        vmin = np.min(image_data)
-        vmax = np.max(image_data)
+
 
         # Normalize the bands if they are outside the range [0, 1]
         normalized_data = np.stack([normalize(band) for band in image_data]) if np.any((image_data < 0) | (image_data > 1)) else image_data
@@ -125,6 +123,9 @@ def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None, b
         # Brighten the normalized data
         brightened_data = np.stack([brighten(band, brightness_factor) for band in normalized_data])
 
+        # Set vmin and vmax based on the non-masked data
+        vmin = np.min(brightened_data)
+        vmax = np.max(brightened_data)
 
     # Plot the raster data with calculated vmin and vmax
     show(brightened_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
