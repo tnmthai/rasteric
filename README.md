@@ -65,15 +65,17 @@ from matplotlib import pyplot
 
 fig, (axr, axg, axb) = pyplot.subplots(1, 3, figsize=(21, 7))
 
-raster.plot('T60GVV.tif', bands=[3], ax=axr, title="Red", cmap='Reds')
-raster.plot('T60GVV.tif', bands=[2], ax=axg, title="Green", cmap="Greens")
-raster.plot('T60GVV.tif', bands=[1], ax=axb, title="Blue", cmap="Blues")
+fig, (axr, axg, axb) = pyplot.subplots(1, 3, figsize=(21, 7))
+
+raster.plot('T60GVV.tif', bands=[3], ax=axr, title="Red", brightness_factor=5)
+raster.plot('IMG_001_clip.tif', bands=[4,2,1], ax=axg, title="Green", brightness_factor=5)
+raster.plot('IMG_001_clip.tif', bands=[4], ax=axb, title="Red")
 
 ```
 
 ![Example Image](https://github.com/tnmthai/geotran/blob/main/image.png)
 ```python
-clipraster(raster_file, shapefile, output_file, epsg_code=2193)
+clip(raster_file, shapefile, output_file)
 ```
 
 ---
