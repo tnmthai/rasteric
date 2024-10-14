@@ -17,34 +17,23 @@ from rasterio.enums import MergeAlg
 import os
 from glob import glob
 from rasterstats import zonal_stats
+from tqdm import tqdm
 
-def convpath(file_path):
+def convpath(file_path: str) -> str:
     """
-    Converts a given file path string to a raw string and replaces backslashes with forward slashes.
+    Converts a given file path string to use forward slashes and normalizes it.
 
     Parameters:
-    - file_path (str): The original file path string with potential backslashes.
+    - file_path (str): The original file path string.
 
-    How it works:
-    1. **Convert the string to a raw string**: 
-        - The input file path is formatted using `r"{}".format(file_path)`. This treats backslashes as literal characters rather than escape sequences, ensuring that the path is properly interpreted.
-    
-    2. **Replace backslashes with forward slashes**: 
-        - The function uses `file_path.replace("\\", "/")` to convert all backslashes (`\`) in the file path to forward slashes (`/`). This is especially useful for ensuring compatibility across different operating systems, like converting Windows-style paths (`C:\...`) to Unix-style paths (`C:/...`).
-    
-    3. **Return the modified file path**: 
-        - The function returns the path after converting backslashes to forward slashes.
+    Returns:
+    - str: The normalized file path with forward slashes.
 
     Example usage:
     new_path = convpath("C:\\Program Files\\Double Commander\\pixmaps")
     """
-    # Convert the string to a raw string (add 'r' before the string)
-    file_path = r"{}".format(file_path)
-    
-    # Replace backslashes with forward slashes
-    file_path = file_path.replace("\\", "/")
-    
-    return file_path
+    # Normalize the path and replace backslashes with forward slashes
+    return os.path.normpath(file_path).replace(os.sep, '/')
 
 def normalize(data):
     """
@@ -516,67 +505,42 @@ def savetif(output, gdf, colname='FVC', input_raster=None, resolution=10, dtype=
 
         out.write_band(1, burned)
 
-def mergecsv(path, outfile='combined_all.csv'):
+
+def mergecsv(path: str, outfile: str = 'combined_all.csv') -> pd.DataFrame:
     """
     Merges all CSV files in a directory into a single CSV file.
 
-    Parameters:
-    - path (str): The directory where CSV files are located.
-    - outfile (str, optional): The name of the output merged CSV file. Default is 'combined_all.csv'.
+    Args:
+        path (str): The directory where CSV files are located.
+        outfile (str, optional): The name of the output merged CSV file. Default is 'combined_all.csv'.
 
-    How it works:
-    1. **Get a list of CSV files**: 
-        - The `glob` function is used to search the directory (specified by `path`) for all `.csv` files and returns their file paths.
-    
-    2. **Initialize an empty DataFrame**: 
-        - An empty DataFrame `df` is created to store the merged data from all CSV files.
-    
-    3. **Loop through each CSV file and merge them**:
-        - The function iterates over each CSV file in the list of files.
-        - Each file is read into a temporary DataFrame (`df0`) using `pd.read_csv`.
-        - The contents of `df0` are concatenated with the existing data in `df` using `pd.concat`. This accumulates data from all CSV files.
-    
-    4. **Reset the index of the merged DataFrame**: 
-        - The index of the merged DataFrame is reset using `df.reset_index(drop=True)` to ensure that it is sequential and doesn't retain any index from the original CSV files.
-    
-    5. **Print the shape of the merged DataFrame**:
-        - It prints the shape (rows, columns) of the final merged DataFrame, giving the user a quick summary of how many rows and columns it contains.
-    
-    6. **Save the merged DataFrame to a CSV file**:
-        - The merged DataFrame is saved to the output file (`outfile`) using `df.to_csv`. The default name is 'combined_all.csv', but you can specify a different name.
-
-    Example usage:
-    merged_df = mergecsv('/path/to/csv_files')
+    Returns:
+        pd.DataFrame: The merged DataFrame.
     """
-    # Get a list of CSV files using glob
-    files = glob(path + "/*.csv")
+    files = glob(f"{path}/*.csv")
 
-    # Check if any CSV files are found
     if not files:
         print("No CSV files found in the specified directory.")
-        return None  # Return None if no files are found
+        return None
 
-    # Initialize an empty DataFrame to store the merged data
-    df = pd.DataFrame()
-
-    # Loop through each CSV file and merge them into df
-    for f in files:
+    dfs = []
+    for f in tqdm(files, desc="Merging CSV files"):
         try:
-            df0 = pd.read_csv(f)
-            df = pd.concat([df, df0], ignore_index=True)
+            df = pd.read_csv(f)
+            dfs.append(df)
         except Exception as e:
             print(f"Error reading {f}: {e}")
 
-    # Reset the index of the merged DataFrame
-    df.reset_index(drop=True, inplace=True)
+    if not dfs:
+        print("No valid CSV files were read.")
+        return None
 
-    # Print the shape of the merged DataFrame
-    print("Shape of the merged DataFrame:", df.shape)
+    df = pd.concat(dfs, ignore_index=True)
+    print(f"Shape of the merged DataFrame: {df.shape}")
 
-    # Save the merged DataFrame to a CSV file    
     df.to_csv(outfile, index=False)
+    return df
 
-    return df  # Return the merged DataFrame
 
 import rasterio
 from rasterio.warp import calculate_default_transform, reproject, Resampling
