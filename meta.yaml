@@ -3,10 +3,10 @@
 
 package:
   name: rasteric
-  version: "0.0.0.1"
+  version: "1.0.0"
 source:
-  url: https://pypi.io/packages/source/r/rasteric/rasteric-0.0.2.2.tar.gz
-  sha256: 5b94b49521f6456670fdb30cd82a4eca9412788a93fa6dd6df72c94d5a8ff2d7
+  url: https://pypi.io/packages/source/r/rasteric/rasteric-1.0.0.tar.gz
+  sha256: fec4cd6e4f2ceab2f75cede9a852c923fced09fa26852d5527473e95445a924c
 
 build:
   number: 0
