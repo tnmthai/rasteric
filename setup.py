@@ -12,8 +12,7 @@ setup(
     'shapely>=1.7',        # For geometric operations
     'geopandas>=0.9',      # For geospatial data manipulation
     'numpy>=1.18',         # For numerical operations
-    'pandas>=1.0',         # For data manipulation and analysis
-    'scikit-image>=0.18',  # For image processing if needed
+    'pandas>=1.0',         # For data manipulation and analysis    
     'scikit-learn>=0.24',  # For machine learning if applicable
     'rasterstats',],
     setup_requires=['pytest-runner'],
