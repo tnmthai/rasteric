@@ -1,0 +1,49 @@
+{% set name = "click" %}
+{% set version = "7.0" %}
+
+package:
+  name: rasteric
+  version: "0.0.0.1"
+source:
+  url: https://pypi.io/packages/source/r/rasteric/rasteric-0.0.2.2.tar.gz
+  sha256: 5b94b49521f6456670fdb30cd82a4eca9412788a93fa6dd6df72c94d5a8ff2d7
+
+build:
+  number: 0
+  script: python -m pip install --no-deps --ignore-installed .
+
+requirements:
+  host:
+    - python >=3.6
+    - pip
+  run:
+    - python >=3.6
+    - rasterio >=1.0
+    - matplotlib >=3.0
+    - shapely >=1.7
+    - geopandas >=0.9
+    - numpy >=1.18
+    - pandas >=1.0
+    - scikit-learn >=0.24
+    - rasterstats
+
+test:
+  imports:
+    - rasteric
+  commands:
+    - pytest
+
+about:
+  home: https://github.com/tnmthai/geotran
+  license: MIT
+  license_family: MIT
+  summary: "A Comprehensive Geospatial Library"
+  description: |
+    Rasteric is a comprehensive geospatial library built for handling and processing raster data, 
+    with support for rasterio, geopandas, shapely, and more.
+  doc_url: https://github.com/tnmthai/geotran
+  dev_url: https://github.com/tnmthai/geotran/issues
+
+extra:
+  recipe-maintainers:
+    - Thai Tran
