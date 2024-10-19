@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 setup(
     name='rasteric',
     packages=find_packages(include=['rasteric']),
-    version='0.0.2.2',
+    version='1.0.0',
     description='A Comprehensive Geospatial Library',
     author='Thai Tran',
     license='MIT',    
@@ -12,8 +12,7 @@ setup(
     'shapely>=1.7',        # For geometric operations
     'geopandas>=0.9',      # For geospatial data manipulation
     'numpy>=1.18',         # For numerical operations
-    'pandas>=1.0',         # For data manipulation and analysis
-    'scikit-image>=0.18',  # For image processing if needed
+    'pandas>=1.0',         # For data manipulation and analysis    
     'scikit-learn>=0.24',  # For machine learning if applicable
     'rasterstats',],
     setup_requires=['pytest-runner'],
