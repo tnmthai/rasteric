@@ -233,16 +233,16 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     
     return distance
 
-
 import os
-from glob import glob
 import rasterio
+from glob import glob
 
 def stack(input_folder, output_file):
     """
     Stacks multiple raster files in a folder (excluding subfolders) into a single raster file,
-    combining their data into separate bands. The band names are derived from the last three 
-    characters before '.tif' in each file name.
+    combining their data into separate bands. If a file has multiple bands, all bands are included.
+    Band names are derived from the original band names or from the last three characters before 
+    '.tif', '.TIF', or '.TIFF' in each file name if no band names are provided.
 
     Parameters:
     - input_folder (str): The folder path containing the raster files to be stacked.
@@ -251,31 +251,46 @@ def stack(input_folder, output_file):
     Returns:
     - str: The file path of the created stacked raster file.
     """
-    # Get all .tif files in the input folder (excluding subfolders)
-    input_files = glob(os.path.join(input_folder, "*.tif"))
+    # Match all .tif, .TIF, .tiff, and .TIFF files
+    input_files = glob(os.path.join(input_folder, "*.[tT][iI][fF][fF]?"))
     
     if not input_files:
         raise ValueError("No TIFF files found in the input folder.")
-
-    # Generate band names from the last three characters before '.tif' in file names
-    band_names = [os.path.splitext(os.path.basename(f))[-2][-3:].lower() for f in input_files]
-
-    # Read metadata of the first file
+    
+    all_bands = []
+    band_names = []
+    
+    # Collect all bands and their names from all input files
+    for file in input_files:
+        with rasterio.open(file) as src:
+            file_band_count = src.count  # Number of bands in the file
+            base_name = os.path.splitext(os.path.basename(file))[0]
+            
+            # Loop through each band in the current file
+            for i in range(1, file_band_count + 1):
+                all_bands.append(src.read(i))
+                
+                # Try to get the band description, if available, otherwise use file-derived name
+                band_desc = src.descriptions[i - 1]
+                if band_desc:
+                    band_names.append(band_desc)
+                else:
+                    band_names.append(f"{base_name[-3:].lower()}_band{i}")
+    
+    # Read metadata from the first file
     with rasterio.open(input_files[0]) as src0:
         meta = src0.meta
 
-    # Update meta to reflect the number of layers
-    meta.update(count=len(input_files))
+    # Update metadata to reflect the total number of bands across all files
+    meta.update(count=len(all_bands))
 
     # Create the output stacked raster file
     with rasterio.open(output_file, 'w', **meta) as dst:
-        for idx, layer in enumerate(input_files):
-            with rasterio.open(layer) as src:
-                dst.write_band(idx + 1, src.read(1))
-                dst.set_band_description(idx + 1, band_names[idx])
-
+        for idx, band_data in enumerate(all_bands):
+            dst.write(band_data, idx + 1)  # Write each band
+            dst.set_band_description(idx + 1, band_names[idx])  # Set band description
+    
     return output_file
-
 
 def bandnames(input_raster, band_names):
     """
