@@ -236,6 +236,9 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
 import os
 import rasterio
 from glob import glob
+def list_tif_files(input_folder):
+    return [f for f in os.listdir(input_folder) 
+            if f.lower().endswith(('.tif', '.tiff'))]
 
 def stack(input_folder, output_file):
     """
@@ -252,7 +255,7 @@ def stack(input_folder, output_file):
     - str: The file path of the created stacked raster file.
     """
     # Match all .tif, .TIF, .tiff, and .TIFF files
-    input_files = glob(os.path.join(input_folder, "*.[tT][iI][fF][fF]?"))
+    input_files = = list_tif_files(input_folder) 
     
     if not input_files:
         raise ValueError("No TIFF files found in the input folder.")
