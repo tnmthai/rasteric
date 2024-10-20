@@ -232,20 +232,55 @@ def haversine(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     distance = radius * c
     
     return distance
-
 import os
+import re
 import rasterio
 from glob import glob
-def list_tif_files(input_folder):
-    return [f for f in os.listdir(input_folder) 
-            if f.lower().endswith(('.tif', '.tiff'))]
+
+def list_tif(input_folder):
+    """
+    List all .tif, .TIF, .tiff, and .TIFF files in the given folder.
+
+    Parameters:
+    - input_folder (str): The folder path where the .tif files are stored.
+
+    Returns:
+    - list: A list of .tif/.tiff files (case-insensitive).
+    """
+    # List all files in the folder
+    all_files = os.listdir(input_folder)
+    
+    # Filter files that end with .tif, .TIF, .tiff, or .TIFF
+    tif_files = [f for f in all_files if f.lower().endswith(('.tif', '.tiff'))]
+    
+    return tif_files
+
+def extract_band_name(file_path):
+    """
+    Extracts the substring between the last underscore and the file extension from the file name.
+    Example: For 'abc_ddd_red.tif', it returns 'red'.
+    
+    Parameters:
+    - file_path (str): The full path of the file.
+
+    Returns:
+    - str: The extracted band name, or None if no match is found.
+    """
+    base_name = os.path.splitext(os.path.basename(file_path))[0]
+    
+    # Use regex to find the part between the last underscore and the extension
+    match = re.search(r'_(\w+)$', base_name)
+    if match:
+        return match.group(1).lower()
+    else:
+        return base_name.lower()  # fallback to base name if no match
 
 def stack(input_folder, output_file):
     """
     Stacks multiple raster files in a folder (excluding subfolders) into a single raster file,
     combining their data into separate bands. If a file has multiple bands, all bands are included.
-    Band names are derived from the original band names or from the last three characters before 
-    '.tif', '.TIF', or '.TIFF' in each file name if no band names are provided.
+    Band names are derived from the original band names or extracted from the file name (between 
+    the last underscore and the file extension).
 
     Parameters:
     - input_folder (str): The folder path containing the raster files to be stacked.
@@ -254,8 +289,7 @@ def stack(input_folder, output_file):
     Returns:
     - str: The file path of the created stacked raster file.
     """
-    # Match all .tif, .TIF, .tiff, and .TIFF files
-    input_files = = list_tif_files(input_folder) 
+    input_files = list_tif(input_folder)
     
     if not input_files:
         raise ValueError("No TIFF files found in the input folder.")
@@ -265,23 +299,23 @@ def stack(input_folder, output_file):
     
     # Collect all bands and their names from all input files
     for file in input_files:
-        with rasterio.open(file) as src:
+        with rasterio.open(os.path.join(input_folder, file)) as src:
             file_band_count = src.count  # Number of bands in the file
-            base_name = os.path.splitext(os.path.basename(file))[0]
+            extracted_name = extract_band_name(file)
             
             # Loop through each band in the current file
             for i in range(1, file_band_count + 1):
                 all_bands.append(src.read(i))
                 
-                # Try to get the band description, if available, otherwise use file-derived name
+                # Try to get the band description, if available, otherwise use extracted name
                 band_desc = src.descriptions[i - 1]
                 if band_desc:
                     band_names.append(band_desc)
                 else:
-                    band_names.append(f"{base_name[-3:].lower()}_band{i}")
+                    band_names.append(f"{extracted_name}_band{i}")
     
     # Read metadata from the first file
-    with rasterio.open(input_files[0]) as src0:
+    with rasterio.open(os.path.join(input_folder,input_files[0])) as src0:
         meta = src0.meta
 
     # Update metadata to reflect the total number of bands across all files
