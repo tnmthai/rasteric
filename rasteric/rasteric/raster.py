@@ -17,8 +17,6 @@ from rasterio.enums import MergeAlg
 import os
 from glob import glob
 from rasterstats import zonal_stats
-import rasterio
-from rasterio.warp import calculate_default_transform, reproject, Resampling
 
 def convpath(file_path):
     """
@@ -632,6 +630,8 @@ def mergecsv(path, outfile='combined_all.csv'):
 
     return df  # Return the merged DataFrame
 
+import rasterio
+from rasterio.warp import calculate_default_transform, reproject, Resampling
 
 def reproject(tif_path, shp_path, output_tif_path):
     """
