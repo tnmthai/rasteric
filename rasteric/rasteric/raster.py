@@ -17,6 +17,8 @@ from rasterio.enums import MergeAlg
 import os
 from glob import glob
 from rasterstats import zonal_stats
+import rasterio
+from rasterio.warp import calculate_default_transform, reproject, Resampling
 
 def convpath(file_path):
     """
@@ -630,37 +632,61 @@ def mergecsv(path, outfile='combined_all.csv'):
 
     return df  # Return the merged DataFrame
 
-import rasterio
-from rasterio.warp import calculate_default_transform, reproject, Resampling
 
-def reproject(input_raster, output_raster, target_crs):
+def reproject(tif_path, shp_path, output_tif_path):
     """
-    Reprojects a raster to a different coordinate reference system (CRS).
-    
+    Reprojects a GeoTIFF file to match the coordinate reference system (CRS) of a shapefile.
+
+    This function reads the CRS from a specified shapefile and uses it to reproject
+    a GeoTIFF file. The reprojected raster is saved to a new file, preserving the
+    original data while transforming its coordinate system.
+
     Parameters:
-    input_raster (str): Path to the input raster file.
-    output_raster (str): Path to the output raster file.
-    target_crs (str or dict): The target CRS in a format recognized by rasterio (e.g., 'EPSG:4326').
-    
+    -----------
+    tif_path : str
+        Path to the input GeoTIFF file that needs its CRS changed.
+    shp_path : str
+        Path to the shapefile whose CRS will be used as the target projection.
+    output_tif_path : str
+        Path where the reprojected GeoTIFF file will be saved.
+
     Returns:
+    --------
     None
+        Prints a confirmation message with the new CRS after successful execution.
+
+    Required Dependencies:
+    ---------------------
+    - geopandas (as gpd)
+    - rasterio
+    - rasterio.warp.calculate_default_transform
+    - rasterio.warp.reproject
+    - rasterio.enums.Resampling
+
+    Example:
+    --------
+    >>> set_tif_crs_from_shp('input.tif', 'reference.shp', 'output.tif')
+    CRS of the new .tif file set to: EPSG:4326
     """
-    with rasterio.open(input_raster) as src:
-        # Get the transform, width, and height of the reprojected raster
+    # Load the CRS from the shapefile
+    gdf = gpd.read_file(shp_path)
+    shp_crs = gdf.crs
+
+    # Open the original .tif file
+    with rasterio.open(tif_path) as src:
+        # Calculate the transform and metadata for the new CRS
         transform, width, height = calculate_default_transform(
-            src.crs, target_crs, src.width, src.height, *src.bounds)
-        
-        # Update metadata for the new CRS
+            src.crs, shp_crs, src.width, src.height, *src.bounds)
         kwargs = src.meta.copy()
         kwargs.update({
-            'crs': target_crs,
+            'crs': shp_crs,
             'transform': transform,
             'width': width,
             'height': height
         })
-        
-        # Reproject and write to the new file
-        with rasterio.open(output_raster, 'w', **kwargs) as dst:
+
+        # Create the output .tif file with the new CRS
+        with rasterio.open(output_tif_path, 'w', **kwargs) as dst:
             for i in range(1, src.count + 1):
                 reproject(
                     source=rasterio.band(src, i),
@@ -668,9 +694,11 @@ def reproject(input_raster, output_raster, target_crs):
                     src_transform=src.transform,
                     src_crs=src.crs,
                     dst_transform=transform,
-                    dst_crs=target_crs,
+                    dst_crs=shp_crs,
                     resampling=Resampling.nearest
                 )
+
+    print(f"CRS of the new .tif file set to: {shp_crs}")
 
 def ndvi(raster_file, output_file, red_band=3, nir_band=4):
     """
