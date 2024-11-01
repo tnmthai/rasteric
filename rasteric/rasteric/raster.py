@@ -1,22 +1,20 @@
-from math import radians, cos, sin, asin, sqrt
-import rasterio
-from matplotlib import pyplot
-from rasterio.plot import show
-from rasterio.plot import show_hist
-from rasterio.mask import mask
-from shapely.geometry import Point
+from math import radians
 import geopandas as gpd
 import numpy as np
-import pandas as pd
-import shutil
-from rasterio.warp import reproject, Resampling, calculate_default_transform
-from shapely.geometry import Point
-from rasterio import transform
-from rasterio import features
-from rasterio.enums import MergeAlg
 import os
+import pandas as pd
+import rasterio
+import shutil
 from glob import glob
+from matplotlib import pyplot
+from rasterio import transform, features
+from rasterio.enums import Resampling, MergeAlg
+from rasterio.mask import mask
+from rasterio.plot import show, show_hist
+from rasterio.warp import calculate_default_transform, reproject
 from rasterstats import zonal_stats
+from shapely.geometry import Point
+
 
 def convpath(file_path):
     """
@@ -630,10 +628,9 @@ def mergecsv(path, outfile='combined_all.csv'):
 
     return df  # Return the merged DataFrame
 
-import rasterio
-from rasterio.warp import calculate_default_transform, reproject, Resampling
 
-def reproject(tif_path, shp_path, output_tif_path):
+
+def align_to_shp(input_tif, source_shp, output_tif):
     """
     Reprojects a GeoTIFF file to match the coordinate reference system (CRS) of a shapefile.
 
@@ -643,11 +640,11 @@ def reproject(tif_path, shp_path, output_tif_path):
 
     Parameters:
     -----------
-    tif_path : str
+    input_tif : str
         Path to the input GeoTIFF file that needs its CRS changed.
-    shp_path : str
+    source_shp : str
         Path to the shapefile whose CRS will be used as the target projection.
-    output_tif_path : str
+    output_tif : str
         Path where the reprojected GeoTIFF file will be saved.
 
     Returns:
@@ -665,15 +662,15 @@ def reproject(tif_path, shp_path, output_tif_path):
 
     Example:
     --------
-    >>> set_tif_crs_from_shp('input.tif', 'reference.shp', 'output.tif')
+    >>> align_to_shp('input.tif', 'reference.shp', 'output.tif')
     CRS of the new .tif file set to: EPSG:4326
     """
     # Load the CRS from the shapefile
-    gdf = gpd.read_file(shp_path)
+    gdf = gpd.read_file(source_shp)
     shp_crs = gdf.crs
 
     # Open the original .tif file
-    with rasterio.open(tif_path) as src:
+    with rasterio.open(input_tif) as src:
         # Calculate the transform and metadata for the new CRS
         transform, width, height = calculate_default_transform(
             src.crs, shp_crs, src.width, src.height, *src.bounds)
@@ -686,7 +683,7 @@ def reproject(tif_path, shp_path, output_tif_path):
         })
 
         # Create the output .tif file with the new CRS
-        with rasterio.open(output_tif_path, 'w', **kwargs) as dst:
+        with rasterio.open(output_tif, 'w', **kwargs) as dst:
             for i in range(1, src.count + 1):
                 reproject(
                     source=rasterio.band(src, i),
@@ -699,6 +696,7 @@ def reproject(tif_path, shp_path, output_tif_path):
                 )
 
     print(f"CRS of the new .tif file set to: {shp_crs}")
+
 
 def ndvi(raster_file, output_file, red_band=3, nir_band=4):
     """
