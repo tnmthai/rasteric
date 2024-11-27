@@ -1,12 +1,11 @@
-from math import radians
-import geopandas as gpd
-import numpy as np
 import os
+from math import radians
 import pandas as pd
-import rasterio
 import shutil
 from glob import glob
 from matplotlib import pyplot
+import geopandas as gpd
+import rasterio
 from rasterio import transform, features
 from rasterio.enums import Resampling, MergeAlg
 from rasterio.mask import mask
@@ -14,7 +13,6 @@ from rasterio.plot import show, show_hist
 from rasterio.warp import calculate_default_transform, reproject
 from rasterstats import zonal_stats
 from shapely.geometry import Point
-
 
 def convpath(file_path):
     """
@@ -495,6 +493,103 @@ def extract(rf, shp, all_touched=False):
     gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
 
     return gdf_extracted
+
+
+
+def extract_and_process(input_data, shp, all_touched=False):
+    """
+    Extracts data (raster or CSV) based on a shapefile and saves the output to a CSV file.
+    
+    Parameters:
+    - input_data (str): Path to the input data file (raster or CSV).
+    - shp (str): Path to the shapefile containing geometries for extraction.
+    - all_touched (bool): If True, includes all pixels touched by the geometry (for rasters).
+    
+    Returns:
+    - output_csv (str): Path to the output CSV file.
+    """
+    # Determine the input file type
+    input_ext = os.path.splitext(input_data)[1].lower()
+    output_csv = f"output_{os.path.splitext(os.path.basename(input_data))[0]}.csv"
+
+    # Step 1: Load the shapefile
+    gdf = gpd.read_file(shp)
+
+    if input_ext in ['.tif', '.tiff']:  # Handle raster input
+        print("Processing raster file...")
+        src = rasterio.open(input_data)
+        extracted_data = []
+
+        for idx, row in gdf.iterrows():
+            geom = row.geometry
+            attributes = row.to_dict()  # Get all shapefile attributes
+
+            # Create a mask for the geometry
+            mask = rasterio.features.geometry_mask(
+                [geom], 
+                src.shape, 
+                transform=src.transform, 
+                invert=True, 
+                all_touched=all_touched
+            )
+            data = {}
+            for i in range(src.count):  # Process each raster band
+                band = src.read(i + 1, masked=True)[mask]
+                data[f'band_{i+1}'] = band.flatten()
+
+            # Get coordinates of masked pixels
+            rows, cols = np.where(mask)
+            coords = [Point(src.xy(r, c)) for r, c in zip(rows, cols)]
+
+            # Create a DataFrame for extracted data
+            extracted_df = pd.DataFrame(data)
+            for key, value in attributes.items():
+                extracted_df[key] = value
+            extracted_df['geometry'] = coords
+
+            extracted_data.append(extracted_df)
+
+        # Combine all extracted data
+        gdf_extracted = pd.concat(extracted_data, ignore_index=True)
+        gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
+
+    elif input_ext in ['.csv']:  # Handle CSV input
+        print("Processing CSV file...")
+        data = pd.read_csv(input_data)
+
+        # Standardize column names to lowercase for case-insensitive matching
+        data.columns = data.columns.str.lower()
+
+        # Attempt to find latitude and longitude column names
+        possible_lat_names = ['lat', 'latitude']
+        possible_lon_names = ['lon', 'longitude']
+        
+        # Match latitude and longitude column names dynamically
+        lat_col = next((col for col in possible_lat_names if col in data.columns), None)
+        lon_col = next((col for col in possible_lon_names if col in data.columns), None)
+        
+        if not lat_col or not lon_col:
+            raise ValueError(
+                "CSV must contain valid latitude and longitude columns. "
+                f"Expected one of {possible_lat_names} for latitude and {possible_lon_names} for longitude."
+            )
+
+        # Convert CSV to GeoDataFrame
+        geometry = [Point(xy) for xy in zip(data[lon_col], data[lat_col])]
+        gdf_extracted = gpd.GeoDataFrame(data, geometry=geometry)
+        gdf_extracted.set_crs(epsg=4326, inplace=True)  # Assuming WGS84
+        gdf_extracted = gdf_extracted.to_crs(gdf.crs)  # Match CRS of shapefile
+
+    else:
+        raise ValueError("Unsupported input data format. Only .tif, .tiff, and .csv are supported.")
+
+    # Step 2: Perform spatial join between extracted data and shapefile geometries
+    joined = gpd.sjoin(gdf_extracted, gdf, how='inner', predicate='within')
+
+    # Step 3: Save the output to a CSV file
+    joined.drop(columns='geometry').to_csv(output_csv, index=False)
+    print(f"Output saved to: {output_csv}")
+    return output_csv
 
 
 def savetif(output, gdf, colname='FVC', input_raster=None, resolution=10, dtype=rasterio.float32):
