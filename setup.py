@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 setup(
     name='rasteric',
     packages=find_packages(include=['rasteric']),
-    version='1.0.0',
+    version='1.0.1',
     description='A Comprehensive Geospatial Library',
     author='Thai Tran',
     license='MIT',    

@@ -428,81 +428,80 @@ def clip(raster_file, shapefile, output_file, epsg_code=None):
         bandnames(output_file, band_names)
 
 
-def extract(rf, shp, all_touched=False):
-    """
-    Extracts raster values at the locations of features in a shapefile.
+# def extract(rf, shp, all_touched=False):
+#     """
+#     Extracts raster values at the locations of features in a shapefile.
 
-    Parameters:
-    - rf (str): Path to the input raster file.
-    - shp (str): Path to the shapefile containing geometries for extraction.
-    - all_touched (bool, optional): If True, all pixels touched by the geometry will be included. 
-                                     If False, only the pixels that are completely within the geometry are extracted. Default is False.
+#     Parameters:
+#     - rf (str): Path to the input raster file.
+#     - shp (str): Path to the shapefile containing geometries for extraction.
+#     - all_touched (bool, optional): If True, all pixels touched by the geometry will be included. 
+#                                      If False, only the pixels that are completely within the geometry are extracted. Default is False.
 
-    Returns:
-    - gdf_extracted (GeoDataFrame): A GeoDataFrame containing the extracted raster values and their corresponding geometries.
+#     Returns:
+#     - gdf_extracted (GeoDataFrame): A GeoDataFrame containing the extracted raster values and their corresponding geometries.
 
-    How it works:
-    1. **Read Shapefile**: The function reads the specified shapefile using GeoPandas to obtain geometries for extraction.
+#     How it works:
+#     1. **Read Shapefile**: The function reads the specified shapefile using GeoPandas to obtain geometries for extraction.
     
-    2. **Open Raster**: The raster file is opened using Rasterio to access its pixel values.
+#     2. **Open Raster**: The raster file is opened using Rasterio to access its pixel values.
     
-    3. **Initialize Lists**: Empty lists are initialized to store pixel coordinates and the extracted data.
+#     3. **Initialize Lists**: Empty lists are initialized to store pixel coordinates and the extracted data.
 
-    4. **Iterate Through Features**: The function iterates through each feature in the GeoDataFrame:
-        - **Mask Creation**: A mask is created based on the feature geometry to determine which pixels are within or touched by the geometry.
-        - **Data Extraction**: For each band in the raster, the pixel values are extracted using the mask and stored in a dictionary.
-        - **Coordinate Calculation**: The row and column indices of the masked pixels are obtained, and their geographical coordinates are calculated.
-        - **DataFrame Creation**: A DataFrame is created for the extracted raster values, and attributes from the shapefile are included.
+#     4. **Iterate Through Features**: The function iterates through each feature in the GeoDataFrame:
+#         - **Mask Creation**: A mask is created based on the feature geometry to determine which pixels are within or touched by the geometry.
+#         - **Data Extraction**: For each band in the raster, the pixel values are extracted using the mask and stored in a dictionary.
+#         - **Coordinate Calculation**: The row and column indices of the masked pixels are obtained, and their geographical coordinates are calculated.
+#         - **DataFrame Creation**: A DataFrame is created for the extracted raster values, and attributes from the shapefile are included.
 
-    5. **Combine DataFrames**: All extracted DataFrames are concatenated into a single GeoDataFrame.
+#     5. **Combine DataFrames**: All extracted DataFrames are concatenated into a single GeoDataFrame.
 
-    Example usage:
-    extracted_data = extract('input_raster.tif', 'features.shp', all_touched=True)
-    """
-    gdf = gpd.read_file(shp)
-    src = rasterio.open(rf)
-    pixel_coords = []
-    extracted_data = []
+#     Example usage:
+#     extracted_data = extract('input_raster.tif', 'features.shp', all_touched=True)
+#     """
+#     gdf = gpd.read_file(shp)
+#     src = rasterio.open(rf)
+#     pixel_coords = []
+#     extracted_data = []
 
-    for idx, row in gdf.iterrows():
-        geom = row.geometry
-        attributes = row.to_dict()  # Get all columns as a dictionary
+#     for idx, row in gdf.iterrows():
+#         geom = row.geometry
+#         attributes = row.to_dict()  # Get all columns as a dictionary
 
-        mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched=all_touched)
-        data = {}
-        for i in range(src.count):
-            band = src.read(i + 1, masked=True)[mask]
-            column_name = f'band_{i+1}'
-            data[column_name] = band.flatten()
+#         mask = rasterio.features.geometry_mask([geom], src.shape, transform=src.transform, invert=True, all_touched=all_touched)
+#         data = {}
+#         for i in range(src.count):
+#             band = src.read(i + 1, masked=True)[mask]
+#             column_name = f'band_{i+1}'
+#             data[column_name] = band.flatten()
 
-        row, col = np.where(mask == True)
-        coords = [Point(src.xy(r, c)) for r, c in zip(row, col)]
+#         row, col = np.where(mask == True)
+#         coords = [Point(src.xy(r, c)) for r, c in zip(row, col)]
 
-        # Create a DataFrame for the extracted data
-        extracted_df = pd.DataFrame(data)
+#         # Create a DataFrame for the extracted data
+#         extracted_df = pd.DataFrame(data)
         
-        # Include all shapefile columns as attributes
-        for key, value in attributes.items():
-            extracted_df[key] = value
+#         # Include all shapefile columns as attributes
+#         for key, value in attributes.items():
+#             extracted_df[key] = value
         
-        extracted_df['geometry'] = coords
+#         extracted_df['geometry'] = coords
         
-        extracted_data.append(extracted_df)
+#         extracted_data.append(extracted_df)
 
-    gdf_extracted = pd.concat(extracted_data, ignore_index=True)
-    gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
+#     gdf_extracted = pd.concat(extracted_data, ignore_index=True)
+#     gdf_extracted = gpd.GeoDataFrame(gdf_extracted, geometry='geometry', crs=src.crs)
 
-    return gdf_extracted
+#     return gdf_extracted
 
-
-
-def extract_and_process(input_data, shp, all_touched=False):
+def extract(input_data, shp, output_csv=None, all_touched=False):
     """
     Extracts data (raster or CSV) based on a shapefile and saves the output to a CSV file.
     
     Parameters:
     - input_data (str): Path to the input data file (raster or CSV).
     - shp (str): Path to the shapefile containing geometries for extraction.
+    - output_csv (str): Path to the output CSV file.
     - all_touched (bool): If True, includes all pixels touched by the geometry (for rasters).
     
     Returns:
