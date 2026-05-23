@@ -2,10 +2,11 @@ from setuptools import find_packages, setup
 setup(
     name='rasteric',
     packages=find_packages(include=['rasteric']),
-    version='1.1.0',
-    description='A Comprehensive Geospatial Library',
+    version='1.1.1',
+    description='A Python geospatial library for raster preprocessing, analysis, visualization, and modeling',
     author='Thai Tran',
     license='MIT',    
+    python_requires='>=3.8',
     install_requires=[
     'rasterio>=1.0',      # For raster data handling
     'matplotlib>=3.0',     # For plotting

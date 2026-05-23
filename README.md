@@ -1,111 +1,96 @@
-# Rasteric: A Comprehensive Geospatial Library
+# Rasteric
 
-**Rasteric** is a comprehensive library for geospatial data preprocessing, analysis, and modeling. It provides a variety of functions for transforming, analyzing, and manipulating geospatial data, including raster and vector data.
+**Rasteric** is a Python geospatial library designed for raster preprocessing, analysis, visualization, and modeling. It simplifies common GIS workflows with easy-to-use functions built on top of Rasterio and GeoPandas.
+
+## Installation
+
+```bash
+pip install rasteric
+```
+
+Dependencies are installed automatically:
+
+- rasterio
+- geopandas
+- shapely
+- numpy
+- pandas
+- matplotlib
+- scikit-learn
+- rasterstats
+
+## Requirements
+
+- **Python** >= 3.8
 
 ## Supported Data Formats
 
-Rasteric supports multiple geospatial data formats, including:
+- **Raster**: GeoTIFF, TIFF
+- **Vector**: Shapefiles, GeoJSON
+- **Tabular**: CSV with spatial attributes (latitude/longitude)
 
-- **Raster data**: GeoTIFF, TIFF
-- **Vector data**: Shapefiles, GeoJSON
-- **Tabular data**: CSV files with spatial attributes (e.g., latitude and longitude)
+## Typical Use Cases
 
----
+- Satellite image preprocessing (Sentinel-2, Landsat)
+- NDVI and vegetation analysis
+- Land-use / land-cover mapping
+- Agricultural monitoring
+- Raster-vector data extraction
+- Geospatial machine learning data preparation
 
-## Key Features and Functions
+## Quick Start
 
-### Data Handling
-- **`convpath()`**: Standardizes file paths for cross-platform compatibility.
-- **`stack()`**: Combines multiple raster files into a single multi-band raster.
-- **`mergecsv()`**: Combines multiple CSV files into a single CSV.
-
-### Data Analysis
-- **`zonalstats()`**: Computes zonal statistics for vector polygons based on raster values.
-- **`stats()`**: Provides basic raster statistics (min, max, mean, std).
-- **`ndvi()`**: Computes the Normalized Difference Vegetation Index.
-
-### Data Manipulation
-- **`clip()`**: Clips a raster using a vector file.
-- **`reproject()`**: Reprojects rasters to a specified coordinate reference system.
-- **`resample()`**: Changes raster resolution using a specified scaling factor.
-
-### Data Visualization
-- **`plot()`**: Displays a raster with customizable brightness and band selection.
-- **`contour()`**: Overlays contour lines on a raster image.
-- **`hist()`**: Plots a histogram of raster values.
-
-### Raster to Vector Conversion
-- **`convras()`**: Converts a raster file to vector polygons.
-
-### Extraction and Integration
-- **`extract()`**: Extracts raster values for vector features or CSV spatial points.
-- **`align_to_shp()`**: Aligns a raster's CRS to match a shapefile's CRS.
-
----
-
-## Example Usage
-
-### Visualizing a Raster
 ```python
-from rasteric import raster
-from matplotlib import pyplot
+from rasteric import plot, clip, ndvi, stack, extract
 
-# Plot raster bands with brightness adjustment
-raster.plot('example.tif', bands=(3, 2, 1), title="Example Raster")
+# Visualize a raster with RGB bands
+plot('sentinel2.tif', bands=(4, 3, 2), brightness_factor=4)
+
+# Clip raster to study area
+clip('raster.tif', 'boundary.shp', 'clipped.tif')
+
+# Compute NDVI
+ndvi('sentinel2.tif', 'ndvi_output.tif', red_band=3, nir_band=4)
+
+# Stack band files into a single multi-band raster
+stack('bands_folder/', 'stacked.tif')
+
+# Extract raster values at vector points
+extract('raster.tif', 'points.shp', 'extracted.csv')
 ```
-### Stacking Multiple Rasters
-```
-from rasteric import raster
 
-# Stack rasters into a single file
-stacked_file = raster.stack("data_folder", "stacked_output.tif")
-```
-### Extracting Data
-```
-from rasteric import raster
+## Functions
 
-# Extract raster values for vector features
-output_csv = raster.extract("example.tif", "vector.shp")
+| Function | Description |
+|---|---|
+| `convpath(file_path)` | Convert backslashes to forward slashes for cross-platform paths |
+| `stack(input_folder, output_file)` | Stack multiple rasters into a single multi-band file |
+| `mergecsv(path, outfile)` | Merge all CSV files in a directory into one |
+| `clip(raster_file, shapefile, output_file)` | Clip a raster using a shapefile geometry |
+| `reproject(input_raster, output_raster, target_crs)` | Reproject a raster to a different CRS |
+| `resample(input_raster, output_raster, scale_factor)` | Resample raster to a new resolution |
+| `ndvi(raster_file, output_file, red_band, nir_band)` | Compute Normalized Difference Vegetation Index |
+| `zonalstats(raster_file, vector_file, stats)` | Calculate zonal statistics for vector polygons |
+| `stats(raster_file)` | Get basic raster statistics (min, max, mean, std) |
+| `extract(input_data, shp, output_csv)` | Extract raster values for vector features or CSV points |
+| `align_to_shp(input_tif, source_shp, output_tif)` | Reproject a raster to match a shapefile's CRS |
+| `convras(raster_file, output_shapefile)` | Convert raster to vector polygons |
+| `plot(file, bands, cmap, title, ax, brightness_factor)` | Display a raster with band selection and brightness control |
+| `contour(file)` | Overlay contour lines on a raster image |
+| `hist(file, bin, title)` | Plot a histogram of raster pixel values |
+| `bandnames(input_raster, band_names)` | Update band descriptions in a raster file |
+| `haversine(lon1, lat1, lon2, lat2)` | Calculate great-circle distance between two points |
 
-```
-### Computing NDVI
-```
-from rasteric import raster
+## Contributing
 
-# Calculate NDVI and save the result
-ndvi_output = raster.ndvi("example.tif", "ndvi_output.tif", red_band=3, nir_band=4)
+We welcome contributions and issue reports!
 
-```
-## Function Descriptions
-1. convpath(file_path)
-Description: Converts a file path to a cross-platform compatible format.
+- **Repository**: [github.com/tnmthai/rasteric](https://github.com/tnmthai/rasteric)
+- **Issues**: [github.com/tnmthai/rasteric/issues](https://github.com/tnmthai/rasteric/issues)
+- **PyPI**: [pypi.org/project/rasteric](https://pypi.org/project/rasteric/)
 
-2. stack(input_folder, output_file)
-Description: Stacks multiple rasters into a single file with multi-band output.
+Please submit pull requests or report bugs via GitHub.
 
-3. mergecsv(path, outfile='combined.csv')
-Description: Merges all CSV files in a directory into one.
+## License
 
-4. clip(raster_file, shapefile, output_file)
-Description: Clips a raster using a shapefile's geometry.
-
-5. zonalstats(raster_file, vector_file, stats=['mean', 'max'])
-Description: Calculates statistics for vector polygons over raster values.
-
-6. ndvi(raster_file, output_file, red_band, nir_band)
-Description: Computes the Normalized Difference Vegetation Index.
-
-7. resample(input_raster, output_raster, scale_factor, resampling_method)
-Description: Resamples a raster to a new resolution.
-
-8. extract(input_data, shp, output_csv, all_touched=False)
-Description: Extracts raster values for vector features or CSV points.
-
-9. plot(file, bands, cmap, title, ax, brightness_factor)
-Description: Plots raster data with band selection and brightness control.
-
-10. align_to_shp(input_tif, source_shp, output_tif)
-Description: Reprojects a raster to align its CRS with a shapefile.
-
-### Contributions and Issues
-We welcome contributions and issue reports! Please submit pull requests or report bugs via the GitHub repository.
+MIT License

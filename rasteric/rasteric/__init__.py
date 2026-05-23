@@ -31,7 +31,7 @@ from .raster import (
 from .utils import fix_path, get_files
 from .sen2 import process_sen2, upscale
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 __all__ = [
     "convpath",
     "normalize",
