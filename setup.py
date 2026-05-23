@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 setup(
     name='rasteric',
     packages=find_packages(include=['rasteric']),
-    version='1.1.1',
+    version='1.2.0',
     description='A Python geospatial library for raster preprocessing, analysis, visualization, and modeling',
     author='Thai Tran',
     license='MIT',    

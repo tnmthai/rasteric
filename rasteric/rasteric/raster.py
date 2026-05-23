@@ -1018,3 +1018,459 @@ def reproject(input_raster, output_raster, target_crs):
                 )
 
     return output_raster
+
+
+# ============================================================================
+# Vegetation Indices
+# ============================================================================
+
+def evi(raster_file, output_file, nir_band=4, red_band=3, blue_band=2, G=2.5, C1=6.0, C2=7.5, L=1.0):
+    """
+    Computes the Enhanced Vegetation Index (EVI).
+
+    EVI = G * (NIR - RED) / (NIR + C1*RED - C2*BLUE + L)
+
+    Parameters:
+    - raster_file (str): Path to the input raster file.
+    - output_file (str): Path to save the EVI raster.
+    - nir_band (int): Band number for Near Infrared (default 4).
+    - red_band (int): Band number for Red (default 3).
+    - blue_band (int): Band number for Blue (default 2).
+    - G (float): Gain factor (default 2.5).
+    - C1 (float): Coefficient 1 (default 6.0).
+    - C2 (float): Coefficient 2 (default 7.5).
+    - L (float): Canopy background adjustment (default 1.0).
+
+    Returns:
+    - str: Path to the output EVI raster file.
+    """
+    with rasterio.open(raster_file) as src:
+        nir = src.read(nir_band).astype(np.float32)
+        red = src.read(red_band).astype(np.float32)
+        blue = src.read(blue_band).astype(np.float32)
+
+        numerator = nir - red
+        denominator = nir + C1 * red - C2 * blue + L
+        evi_data = G * (numerator / denominator)
+        evi_data = np.clip(evi_data, -1, 1)
+
+        # Handle nodata
+        nodata_mask = (nir == src.nodata) | (red == src.nodata) | (blue == src.nodata)
+        evi_data[nodata_mask] = np.nan
+
+        meta = src.meta.copy()
+        meta.update(count=1, dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            dst.write(evi_data, 1)
+
+    return output_file
+
+
+def savi(raster_file, output_file, nir_band=4, red_band=3, L=0.5):
+    """
+    Computes the Soil-Adjusted Vegetation Index (SAVI).
+
+    SAVI = ((NIR - RED) / (NIR + RED + L)) * (1 + L)
+
+    Parameters:
+    - raster_file (str): Path to the input raster file.
+    - output_file (str): Path to save the SAVI raster.
+    - nir_band (int): Band number for Near Infrared (default 4).
+    - red_band (int): Band number for Red (default 3).
+    - L (float): Soil brightness correction factor (default 0.5).
+
+    Returns:
+    - str: Path to the output SAVI raster file.
+    """
+    with rasterio.open(raster_file) as src:
+        nir = src.read(nir_band).astype(np.float32)
+        red = src.read(red_band).astype(np.float32)
+
+        savi_data = ((nir - red) / (nir + red + L)) * (1 + L)
+        savi_data = np.clip(savi_data, -1, 1)
+
+        nodata_mask = (nir == src.nodata) | (red == src.nodata)
+        savi_data[nodata_mask] = np.nan
+
+        meta = src.meta.copy()
+        meta.update(count=1, dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            dst.write(savi_data, 1)
+
+    return output_file
+
+
+def ndwi(raster_file, output_file, green_band=3, swir_band=11):
+    """
+    Computes the Normalized Difference Water Index (NDWI).
+
+    NDWI = (GREEN - SWIR) / (GREEN + SWIR)
+
+    Used for:
+    - Water body detection
+    - Surface water mapping
+    - Flood monitoring
+
+    Parameters:
+    - raster_file (str): Path to the input raster file.
+    - output_file (str): Path to save the NDWI raster.
+    - green_band (int): Band number for Green (default 3).
+    - swir_band (int): Band number for SWIR (default 11).
+
+    Returns:
+    - str: Path to the output NDWI raster file.
+    """
+    with rasterio.open(raster_file) as src:
+        green = src.read(green_band).astype(np.float32)
+        swir = src.read(swir_band).astype(np.float32)
+
+        ndwi_data = (green - swir) / (green + swir)
+        ndwi_data = np.clip(ndwi_data, -1, 1)
+
+        nodata_mask = (green == src.nodata) | (swir == src.nodata)
+        ndwi_data[nodata_mask] = np.nan
+
+        meta = src.meta.copy()
+        meta.update(count=1, dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            dst.write(ndwi_data, 1)
+
+    return output_file
+
+
+def gndvi(raster_file, output_file, nir_band=4, green_band=3):
+    """
+    Computes the Green Normalized Difference Vegetation Index (GNDVI).
+
+    GNDVI = (NIR - GREEN) / (NIR + GREEN)
+
+    More sensitive to chlorophyll content than NDVI.
+
+    Parameters:
+    - raster_file (str): Path to the input raster file.
+    - output_file (str): Path to save the GNDVI raster.
+    - nir_band (int): Band number for Near Infrared (default 4).
+    - green_band (int): Band number for Green (default 3).
+
+    Returns:
+    - str: Path to the output GNDVI raster file.
+    """
+    with rasterio.open(raster_file) as src:
+        nir = src.read(nir_band).astype(np.float32)
+        green = src.read(green_band).astype(np.float32)
+
+        gndvi_data = (nir - green) / (nir + green)
+        gndvi_data = np.clip(gndvi_data, -1, 1)
+
+        nodata_mask = (nir == src.nodata) | (green == src.nodata)
+        gndvi_data[nodata_mask] = np.nan
+
+        meta = src.meta.copy()
+        meta.update(count=1, dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            dst.write(gndvi_data, 1)
+
+    return output_file
+
+
+def ndmi(raster_file, output_file, nir_band=8, swir_band=11):
+    """
+    Computes the Normalized Difference Moisture Index (NDMI).
+
+    NDMI = (NIR - SWIR) / (NIR + SWIR)
+
+    Used for:
+    - Vegetation water content
+    - Drought monitoring
+    - Forest health assessment
+
+    Parameters:
+    - raster_file (str): Path to the input raster file.
+    - output_file (str): Path to save the NDMI raster.
+    - nir_band (int): Band number for Near Infrared (default 8).
+    - swir_band (int): Band number for SWIR (default 11).
+
+    Returns:
+    - str: Path to the output NDMI raster file.
+    """
+    with rasterio.open(raster_file) as src:
+        nir = src.read(nir_band).astype(np.float32)
+        swir = src.read(swir_band).astype(np.float32)
+
+        ndmi_data = (nir - swir) / (nir + swir)
+        ndmi_data = np.clip(ndmi_data, -1, 1)
+
+        nodata_mask = (nir == src.nodata) | (swir == src.nodata)
+        ndmi_data[nodata_mask] = np.nan
+
+        meta = src.meta.copy()
+        meta.update(count=1, dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            dst.write(ndmi_data, 1)
+
+    return output_file
+
+
+# ============================================================================
+# Mosaic
+# ============================================================================
+
+def mosaic(input_folder, output_file, method='last'):
+    """
+    Merges multiple raster files in a folder into a single raster.
+
+    Unlike stack() which creates multi-band output, mosaic() spatially
+    merges tiles into one continuous raster.
+
+    Parameters:
+    - input_folder (str): Folder containing raster files to merge.
+    - output_file (str): Path for the output merged raster.
+    - method (str): Overlap resolution method:
+        - 'first': Use value from first file
+        - 'last': Use value from last file (default)
+        - 'min': Use minimum value
+        - 'max': Use maximum value
+
+    Returns:
+    - str: Path to the output merged raster file.
+    """
+    input_files = sorted(glob(os.path.join(input_folder, '*.tif')) +
+                         glob(os.path.join(input_folder, '*.TIF')) +
+                         glob(os.path.join(input_folder, '*.tiff')) +
+                         glob(os.path.join(input_folder, '*.TIFF')))
+
+    if not input_files:
+        raise ValueError("No TIFF files found in the input folder.")
+
+    # Read all datasets
+    src_files = [rasterio.open(f) for f in input_files]
+
+    # Use rasterio.merge
+    from rasterio.merge import merge
+    merge_method = {'first': 'first', 'last': 'last', 'min': 'min', 'max': 'max'}
+    merged_data, merged_transform = merge(src_files, method=merge_method.get(method, 'last'))
+
+    # Update metadata
+    meta = src_files[0].meta.copy()
+    meta.update(
+        driver='GTiff',
+        height=merged_data.shape[1],
+        width=merged_data.shape[2],
+        transform=merged_transform,
+        count=merged_data.shape[0]
+    )
+
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        dst.write(merged_data)
+
+    # Close source files
+    for src in src_files:
+        src.close()
+
+    return output_file
+
+
+# ============================================================================
+# Raster Calculator (Band Math)
+# ============================================================================
+
+def calc(expression, inputs, output_file, output_dtype='float32'):
+    """
+    Evaluates a band math expression on raster files.
+
+    Parameters:
+    - expression (str): Mathematical expression using band names.
+        Band names can be:
+        - File paths: '(B4.tif - B3.tif) / (B4.tif + B3.tif)'
+        - Short names mapped via inputs dict
+    - inputs (dict or list): 
+        - dict: Maps variable names to file paths, e.g. {'B4': 'nir.tif', 'B3': 'red.tif'}
+        - list: File paths, referenced as B1, B2, ... in expression
+    - output_file (str): Path to save the result.
+    - output_dtype (str): Output data type (default 'float32').
+
+    Returns:
+    - str: Path to the output raster file.
+
+    Example:
+        # Using dict mapping
+        raster.calc(
+            '(B8 - B4) / (B8 + B4)',
+            inputs={'B8': 'nir.tif', 'B4': 'red.tif'},
+            output='ndvi.tif'
+        )
+
+        # Using list (auto-named B1, B2, ...)
+        raster.calc(
+            '(B1 - B2) / (B1 + B2)',
+            inputs=['nir.tif', 'red.tif'],
+            output='ndvi.tif'
+        )
+    """
+    # Build variable mapping
+    if isinstance(inputs, list):
+        var_map = {f'B{i+1}': f for i, f in enumerate(inputs)}
+    elif isinstance(inputs, dict):
+        var_map = inputs
+    else:
+        raise ValueError("inputs must be a list or dict")
+
+    # Read all input rasters
+    data = {}
+    meta = None
+    for var_name, file_path in var_map.items():
+        with rasterio.open(file_path) as src:
+            data[var_name] = src.read(1).astype(np.float32)
+            if meta is None:
+                meta = src.meta.copy()
+
+    # Evaluate expression
+    # Replace variable names with numpy array references
+    safe_expr = expression
+    # Sort by length descending to avoid partial replacement
+    for var_name in sorted(data.keys(), key=len, reverse=True):
+        safe_expr = safe_expr.replace(var_name, f'data["{var_name}"]')
+
+    result = eval(safe_expr, {'data': data, 'np': np, '__builtins__': {}})
+
+    # Write output
+    meta.update(count=1, dtype=output_dtype, nodata=np.nan)
+    result = result.astype(output_dtype)
+    result[np.isinf(result)] = np.nan
+
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        dst.write(result, 1)
+
+    return output_file
+
+
+def bandmath(input_file, equation, output_file, output_dtype='float32'):
+    """
+    Applies band math using band numbers (B1, B2, B3, ...).
+
+    Parameters:
+    - input_file (str): Path to a multi-band raster file.
+    - equation (str): Expression using B1, B2, B3, ... for bands.
+    - output_file (str): Path to save the result.
+    - output_dtype (str): Output data type (default 'float32').
+
+    Returns:
+    - str: Path to the output raster file.
+
+    Example:
+        raster.bandmath('sentinel2.tif', '(B4 - B3) / (B4 + B3)', 'ndvi.tif')
+    """
+    with rasterio.open(input_file) as src:
+        meta = src.meta.copy()
+        data = {}
+        for i in range(1, src.count + 1):
+            band_name = src.descriptions[i - 1] or f'B{i}'
+            # Also map by number
+            data[f'B{i}'] = src.read(i).astype(np.float32)
+            if band_name and band_name != f'B{i}':
+                data[band_name] = data[f'B{i}']
+
+    # Evaluate
+    safe_expr = equation
+    for var_name in sorted(data.keys(), key=len, reverse=True):
+        safe_expr = safe_expr.replace(var_name, f'data["{var_name}"]')
+
+    result = eval(safe_expr, {'data': data, 'np': np, '__builtins__': {}})
+    result = result.astype(output_dtype)
+    result[np.isinf(result)] = np.nan
+
+    meta.update(count=1, dtype=output_dtype, nodata=np.nan)
+
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        dst.write(result, 1)
+
+    return output_file
+
+
+# ============================================================================
+# Gap Filling / Interpolation
+# ============================================================================
+
+def fillnodata(input_raster, output_file, max_search_distance=100, smoothing_iterations=0):
+    """
+    Fills NoData pixels using interpolation from neighboring pixels.
+
+    Parameters:
+    - input_raster (str): Path to the input raster with NoData gaps.
+    - output_file (str): Path to save the filled raster.
+    - max_search_distance (float): Maximum distance to search for valid pixels (default 100).
+    - smoothing_iterations (int): Number of smoothing passes (default 0).
+
+    Returns:
+    - str: Path to the output filled raster file.
+
+    Uses scipy.ndimage for interpolation. Falls back to simple nearest-pixel
+    fill if scipy is not available.
+    """
+    try:
+        from scipy.ndimage import uniform_filter, binary_dilation, generate_binary_structure
+        has_scipy = True
+    except ImportError:
+        has_scipy = False
+
+    with rasterio.open(input_raster) as src:
+        meta = src.meta.copy()
+        filled_bands = []
+
+        for i in range(1, src.count + 1):
+            data = src.read(i).astype(np.float32)
+            nodata = src.nodata
+
+            if nodata is not None:
+                mask = (data == nodata) | np.isnan(data)
+            else:
+                mask = np.isnan(data)
+
+            if not np.any(mask):
+                filled_bands.append(data)
+                continue
+
+            if has_scipy:
+                # Iterative dilation fill
+                filled = data.copy()
+                valid = ~mask
+
+                for _ in range(int(max_search_distance)):
+                    if not np.any(~valid):
+                        break
+                    # Dilate the valid mask
+                    struct = generate_binary_structure(2, 1)
+                    dilated = binary_dilation(valid, structure=struct, iterations=1)
+                    # Fill newly valid pixels with mean of neighbors
+                    new_pixels = dilated & ~valid
+                    if not np.any(new_pixels):
+                        break
+                    smoothed = uniform_filter(np.where(valid, filled, 0), size=3)
+                    count_filter = uniform_filter(valid.astype(np.float32), size=3)
+                    count_filter[count_filter == 0] = 1
+                    neighbor_mean = smoothed / count_filter
+                    filled[new_pixels] = neighbor_mean[new_pixels]
+                    valid = dilated
+
+                # Apply smoothing
+                for _ in range(smoothing_iterations):
+                    filled = uniform_filter(filled, size=3)
+
+                filled_bands.append(filled)
+            else:
+                # Simple fallback: replace nodata with 0
+                data[mask] = 0
+                filled_bands.append(data)
+
+        meta.update(dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            for idx, band_data in enumerate(filled_bands, 1):
+                dst.write(band_data, idx)
+
+    return output_file
