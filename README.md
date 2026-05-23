@@ -10,15 +10,10 @@ pip install rasteric
 
 Dependencies are installed automatically:
 
-- rasterio
-- geopandas
-- shapely
-- numpy
-- pandas
-- matplotlib
-- scikit-learn
-- rasterstats
-- scipy (optional, for gap filling)
+- rasterio, geopandas, shapely
+- numpy, pandas, matplotlib, scipy
+- scikit-learn, scikit-image
+- rasterstats, Pillow
 
 ## Requirements
 
@@ -39,35 +34,41 @@ Dependencies are installed automatically:
 - Raster-vector data extraction
 - Geospatial machine learning data preparation
 - Time-series crop monitoring
+- Change detection
 
 ## Quick Start
 
 ```python
-from rasteric import plot, clip, ndvi, evi, stack, extract, mosaic, calc
+from rasteric import (plot, clip, ndvi, evi, stack, extract, mosaic, calc,
+                      change_detect, timeseries, cloudmask, classify, sample)
 
-# Visualize a raster with RGB bands
+# Visualize
 plot('sentinel2.tif', bands=(4, 3, 2), brightness_factor=4)
 
-# Clip raster to study area
-clip('raster.tif', 'boundary.shp', 'clipped.tif')
+# Vegetation indices
+ndvi('sentinel2.tif', 'ndvi.tif', red_band=3, nir_band=4)
+evi('sentinel2.tif', 'evi.tif', nir_band=4, red_band=3, blue_band=2)
 
-# Compute NDVI
-ndvi('sentinel2.tif', 'ndvi_output.tif', red_band=3, nir_band=4)
-
-# Compute Enhanced Vegetation Index
-evi('sentinel2.tif', 'evi_output.tif', nir_band=4, red_band=3, blue_band=2)
-
-# Stack band files into a single multi-band raster
-stack('bands_folder/', 'stacked.tif')
-
-# Merge tiles into one raster
+# Mosaic tiles
 mosaic('tiles/', 'merged.tif')
 
-# Band math with custom expression
+# Band math
 calc('(B8 - B4) / (B8 + B4)', inputs={'B8': 'nir.tif', 'B4': 'red.tif'}, output='ndvi.tif')
 
-# Extract raster values at vector points
-extract('raster.tif', 'points.shp', 'extracted.csv')
+# Change detection
+result = change_detect('ndvi_jan.tif', 'ndvi_jul.tif', 'change.tif', threshold=0.2)
+
+# Time-series
+df = timeseries('ndvi_folder/', output_csv='ndvi_ts.csv')
+
+# Cloud masking (Sentinel-2)
+cloudmask('sentinel2.tif', 'cloud_free.tif', method='scl')
+
+# Classification
+classify('image.tif', 'classes.tif', method='kmeans', n_clusters=5)
+
+# ML training data
+df = sample('sentinel2.tif', 'training.shp', 'samples.csv', label_column='class')
 ```
 
 ## Functions
@@ -76,94 +77,106 @@ extract('raster.tif', 'points.shp', 'extracted.csv')
 
 | Function | Description |
 |---|---|
-| `ndvi(raster_file, output_file, red_band, nir_band)` | Normalized Difference Vegetation Index |
-| `evi(raster_file, output_file, nir_band, red_band, blue_band)` | Enhanced Vegetation Index |
-| `savi(raster_file, output_file, nir_band, red_band, L)` | Soil-Adjusted Vegetation Index |
-| `ndwi(raster_file, output_file, green_band, swir_band)` | Normalized Difference Water Index |
-| `gndvi(raster_file, output_file, nir_band, green_band)` | Green NDVI (chlorophyll sensitivity) |
-| `ndmi(raster_file, output_file, nir_band, swir_band)` | Normalized Difference Moisture Index |
+| `ndvi(raster, out, red, nir)` | Normalized Difference Vegetation Index |
+| `evi(raster, out, nir, red, blue)` | Enhanced Vegetation Index |
+| `savi(raster, out, nir, red, L)` | Soil-Adjusted Vegetation Index |
+| `ndwi(raster, out, green, swir)` | Normalized Difference Water Index |
+| `gndvi(raster, out, nir, green)` | Green NDVI (chlorophyll sensitivity) |
+| `ndmi(raster, out, nir, swir)` | Normalized Difference Moisture Index |
 
 ### Data Handling
 
 | Function | Description |
 |---|---|
-| `stack(input_folder, output_file)` | Stack multiple rasters into a single multi-band file |
-| `mosaic(input_folder, output_file, method)` | Merge raster tiles into one continuous raster |
-| `mergecsv(path, outfile)` | Merge all CSV files in a directory |
-| `clip(raster_file, shapefile, output_file)` | Clip a raster using a shapefile geometry |
-| `reproject(input_raster, output_raster, target_crs)` | Reproject a raster to a different CRS |
-| `resample(input_raster, output_raster, scale_factor)` | Resample raster to a new resolution |
+| `stack(folder, out)` | Stack multiple rasters into multi-band file |
+| `mosaic(folder, out, method)` | Merge raster tiles into one raster |
+| `mergecsv(path, out)` | Merge CSV files in a directory |
+| `clip(raster, shp, out)` | Clip raster by shapefile |
+| `reproject(raster, out, crs)` | Reproject to different CRS |
+| `resample(raster, out, factor)` | Resample to new resolution |
 
 ### Raster Calculator
 
 | Function | Description |
 |---|---|
-| `calc(expression, inputs, output_file)` | Evaluate band math expression with named inputs |
-| `bandmath(input_file, equation, output_file)` | Evaluate band math using B1, B2, ... band numbers |
+| `calc(expr, inputs, out)` | Band math with named inputs |
+| `bandmath(raster, equation, out)` | Band math with B1, B2, ... |
 
 ### Analysis
 
 | Function | Description |
 |---|---|
-| `zonalstats(raster_file, vector_file, stats)` | Zonal statistics for vector polygons |
-| `stats(raster_file)` | Basic raster statistics (min, max, mean, std) |
-| `fillnodata(input_raster, output_file)` | Fill NoData pixels via interpolation |
+| `zonalstats(raster, vector, stats)` | Zonal statistics for polygons |
+| `stats(raster)` | Basic statistics (min, max, mean, std) |
+| `fillnodata(raster, out)` | Fill NoData via interpolation |
+
+### Time-Series & Change Detection
+
+| Function | Description |
+|---|---|
+| `timeseries(folder, out_csv, band, stat)` | Analyze raster time-series |
+| `change_detect(img1, img2, out, method, threshold)` | Detect changes between dates |
+
+### Cloud Masking
+
+| Function | Description |
+|---|---|
+| `cloudmask(raster, out, method)` | Sentinel-2 cloud masking (QA60 or SCL) |
+
+### Image Classification
+
+| Function | Description |
+|---|---|
+| `classify(raster, out, method, n_clusters)` | K-Means or Random Forest classification |
+| `texture(raster, out, band, properties)` | GLCM texture features |
+
+### ML Preparation
+
+| Function | Description |
+|---|---|
+| `sample(raster, shp, out_csv, label)` | Extract training samples from raster |
+| `train_test_split(csv, test_size)` | Split samples into train/test sets |
 
 ### Extraction
 
 | Function | Description |
 |---|---|
-| `extract(input_data, shp, output_csv)` | Extract raster values for vector features or CSV points |
-| `align_to_shp(input_tif, source_shp, output_tif)` | Reproject raster to match a shapefile's CRS |
+| `extract(data, shp, out_csv)` | Extract raster values at vector locations |
+| `align_to_shp(tif, shp, out)` | Reproject raster to match shapefile CRS |
 
 ### Visualization
 
 | Function | Description |
 |---|---|
-| `plot(file, bands, cmap, title, ax, brightness_factor)` | Display raster with band selection and brightness |
-| `contour(file)` | Overlay contour lines on a raster |
-| `hist(file, bin, title)` | Plot histogram of raster pixel values |
+| `plot(file, bands, cmap, title, ax, brightness)` | Display raster with band selection |
+| `contour(file)` | Overlay contour lines |
+| `hist(file, bin, title)` | Histogram of pixel values |
+| `thumbnail(raster, out_png, bands, size)` | Quick PNG thumbnail |
 
 ### Conversion
 
 | Function | Description |
 |---|---|
-| `convras(raster_file, output_shapefile)` | Convert raster to vector polygons |
+| `convras(raster, out_shp)` | Raster to vector polygons |
 
 ### Utilities
 
 | Function | Description |
 |---|---|
-| `convpath(file_path)` | Convert backslashes to forward slashes |
-| `bandnames(input_raster, band_names)` | Update band descriptions |
-| `haversine(lon1, lat1, lon2, lat2)` | Great-circle distance between two points |
+| `convpath(path)` | Cross-platform path conversion |
+| `bandnames(raster, names)` | Update band descriptions |
+| `haversine(lon1, lat1, lon2, lat2)` | Great-circle distance |
 
-## Sentinel-2 Support
-
-Rasteric includes dedicated Sentinel-2 processing functions:
+### Sentinel-2
 
 ```python
 from rasteric import process_sen2
 
-# Convert JP2 to TIFF, resample bands, stack, and remove clouds
-process_sen2('source_folder/', 'output_folder/')
+# Full pipeline: JP2→TIFF, resample, stack, cloud removal
+process_sen2('source/', 'output/')
 ```
 
-## Roadmap
-
-### v1.3 (planned)
-- `change_detect()` — Detect changes between two rasters
-- `timeseries()` — Time-series analysis of raster folder
-- `cloudmask()` — Cloud masking for Sentinel-2
-
-### v2.0 (planned)
-- `classify()` — Image classification (Random Forest, K-Means)
-- `texture()` — GLCM texture features
-- `sample()` — ML training data preparation
-
 ## Contributing
-
-We welcome contributions and issue reports!
 
 - **Repository**: [github.com/tnmthai/rasteric](https://github.com/tnmthai/rasteric)
 - **Issues**: [github.com/tnmthai/rasteric/issues](https://github.com/tnmthai/rasteric/issues)

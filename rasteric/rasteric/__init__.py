@@ -47,11 +47,25 @@ from .raster import (
     bandmath,
     # Gap filling
     fillnodata,
+    # Time-series
+    timeseries,
+    change_detect,
+    # Cloud masking
+    cloudmask,
+    # Texture
+    texture,
+    # Classification
+    classify,
+    # ML preparation
+    sample,
+    train_test_split,
+    # Thumbnail
+    thumbnail,
 )
 from .utils import fix_path, get_files
 from .sen2 import process_sen2, upscale
 
-__version__ = "1.2.0"
+__version__ = "2.0.0"
 __all__ = [
     # Path utilities
     "convpath",
@@ -97,6 +111,20 @@ __all__ = [
     "bandmath",
     # Gap filling
     "fillnodata",
+    # Time-series
+    "timeseries",
+    "change_detect",
+    # Cloud masking
+    "cloudmask",
+    # Texture
+    "texture",
+    # Classification
+    "classify",
+    # ML preparation
+    "sample",
+    "train_test_split",
+    # Thumbnail
+    "thumbnail",
     # Utilities
     "fix_path",
     "get_files",

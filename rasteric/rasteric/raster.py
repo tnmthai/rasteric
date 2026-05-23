@@ -1474,3 +1474,498 @@ def fillnodata(input_raster, output_file, max_search_distance=100, smoothing_ite
                 dst.write(band_data, idx)
 
     return output_file
+
+
+# ============================================================================
+# Time-Series Analysis
+# ============================================================================
+
+def timeseries(folder, output_csv=None, band=1, date_pattern=None, stat='mean'):
+    """
+    Analyzes a time-series of raster files in a folder.
+
+    Reads all rasters, extracts a statistic per file, and optionally
+    parses dates from filenames.
+
+    Parameters:
+    - folder (str): Folder containing raster files (one per time step).
+    - output_csv (str, optional): Path to save the time-series as CSV.
+    - band (int): Band number to analyze (default 1).
+    - date_pattern (str, optional): Regex pattern to extract date from filename.
+        Must contain named groups: year, month, day.
+        Example: r'_(?P<year>\\d{4})(?P<month>\\d{2})(?P<day>\\d{2})_'
+        If None, tries common patterns automatically.
+    - stat (str): Statistic to compute per timestep ('mean', 'median', 'min', 'max', 'std').
+
+    Returns:
+    - pandas.DataFrame: DataFrame with columns [date, statistic, file].
+
+    Example:
+        df = raster.timeseries('ndvi_folder/', output_csv='ndvi_ts.csv')
+    """
+    files = sorted(glob(os.path.join(folder, '*.tif')) +
+                   glob(os.path.join(folder, '*.TIF')) +
+                   glob(os.path.join(folder, '*.tiff')) +
+                   glob(os.path.join(folder, '*.TIFF')))
+
+    if not files:
+        raise ValueError("No TIFF files found in the folder.")
+
+    date_patterns = [
+        r'_(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})_',
+        r'(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})',
+        r'(?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})',
+    ]
+
+    stat_funcs = {
+        'mean': np.nanmean,
+        'median': np.nanmedian,
+        'min': np.nanmin,
+        'max': np.nanmax,
+        'std': np.nanstd,
+    }
+    stat_func = stat_funcs.get(stat, np.nanmean)
+
+    rows = []
+    for f in files:
+        basename = os.path.basename(f)
+        date_val = None
+        patterns_to_try = [date_pattern] if date_pattern else date_patterns
+        for pat in patterns_to_try:
+            if pat is None:
+                continue
+            match = re.search(pat, basename)
+            if match:
+                try:
+                    y = int(match.group('year'))
+                    m = int(match.group('month'))
+                    d = int(match.group('day'))
+                    date_val = f"{y:04d}-{m:02d}-{d:02d}"
+                    break
+                except (IndexError, ValueError):
+                    continue
+
+        if date_val is None:
+            date_val = basename
+
+        with rasterio.open(f) as src:
+            data = src.read(band).astype(np.float32)
+            if src.nodata is not None:
+                data = np.where(data == src.nodata, np.nan, data)
+            val = float(stat_func(data))
+
+        rows.append({'date': date_val, stat: val, 'file': basename})
+
+    df = pd.DataFrame(rows)
+    if output_csv:
+        df.to_csv(output_csv, index=False)
+
+    return df
+
+
+def change_detect(image1, image2, output_file=None, method='difference', threshold=None):
+    """
+    Detects changes between two raster images (same area, different dates).
+
+    Parameters:
+    - image1 (str): Path to the first (earlier) raster.
+    - image2 (str): Path to the second (later) raster.
+    - output_file (str, optional): Path to save the change raster.
+    - method (str): Change detection method:
+        - 'difference': image2 - image1
+        - 'ratio': image2 / image1
+        - 'normalized': (image2 - image1) / (image2 + image1)
+    - threshold (float, optional): If provided, outputs binary change map.
+
+    Returns:
+    - dict: Statistics about the change.
+    """
+    with rasterio.open(image1) as src1:
+        data1 = src1.read(1).astype(np.float32)
+        meta = src1.meta.copy()
+        nodata1 = src1.nodata
+
+    with rasterio.open(image2) as src2:
+        data2 = src2.read(1).astype(np.float32)
+        nodata2 = src2.nodata
+
+    mask = np.zeros_like(data1, dtype=bool)
+    if nodata1 is not None:
+        mask |= (data1 == nodata1)
+    if nodata2 is not None:
+        mask |= (data2 == nodata2)
+    mask |= np.isnan(data1) | np.isnan(data2)
+
+    data1[mask] = np.nan
+    data2[mask] = np.nan
+
+    if method == 'difference':
+        change = data2 - data1
+    elif method == 'ratio':
+        with np.errstate(divide='ignore', invalid='ignore'):
+            change = data2 / data1
+            change[~np.isfinite(change)] = np.nan
+    elif method == 'normalized':
+        with np.errstate(divide='ignore', invalid='ignore'):
+            change = (data2 - data1) / (data2 + data1)
+            change[~np.isfinite(change)] = np.nan
+    else:
+        raise ValueError(f"Unknown method: {method}. Use 'difference', 'ratio', or 'normalized'.")
+
+    binary_mask = None
+    if threshold is not None:
+        binary_mask = (np.abs(change) > threshold).astype(np.uint8)
+        binary_mask[np.isnan(change)] = 0
+
+    if output_file:
+        meta.update(dtype='float32', nodata=np.nan, count=1)
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            if threshold is not None and binary_mask is not None:
+                dst.write(binary_mask.astype('float32'), 1)
+            else:
+                dst.write(change, 1)
+
+    valid_change = change[~np.isnan(change)]
+    result = {
+        'mean_change': float(np.nanmean(valid_change)) if len(valid_change) > 0 else 0,
+        'max_change': float(np.nanmax(np.abs(valid_change))) if len(valid_change) > 0 else 0,
+        'method': method,
+    }
+
+    if threshold is not None and binary_mask is not None:
+        total_valid = np.sum(~np.isnan(change))
+        changed_pixels = np.sum(binary_mask)
+        result['change_pixels'] = int(changed_pixels)
+        result['total_pixels'] = int(total_valid)
+        result['change_ratio'] = float(changed_pixels / total_valid) if total_valid > 0 else 0
+
+    if output_file:
+        result['output'] = output_file
+
+    return result
+
+
+# ============================================================================
+# Cloud Masking
+# ============================================================================
+
+def cloudmask(input_raster, output_file, method='qa60', cloud_band=None):
+    """
+    Masks clouds in a Sentinel-2 raster.
+
+    Parameters:
+    - input_raster (str): Path to the input Sentinel-2 raster.
+    - output_file (str): Path to save the cloud-masked raster.
+    - method (str): 'qa60' or 'scl' (Scene Classification Layer).
+    - cloud_band (int, optional): Band number with cloud info. Default: last band.
+
+    Returns:
+    - str: Path to the output file.
+    """
+    with rasterio.open(input_raster) as src:
+        meta = src.meta.copy()
+        num_bands = src.count
+
+        if cloud_band is None:
+            cloud_band = num_bands
+
+        data_bands = []
+        for i in range(1, num_bands + 1):
+            if i != cloud_band:
+                data_bands.append(src.read(i).astype(np.float32))
+
+        cloud_data = src.read(cloud_band)
+
+        if method == 'qa60':
+            is_cloud = ((cloud_data & (1 << 10)) > 0) | ((cloud_data & (1 << 11)) > 0)
+            clear_mask = ~is_cloud
+        elif method == 'scl':
+            cloud_classes = [3, 8, 9, 10]
+            is_cloud = np.isin(cloud_data, cloud_classes)
+            clear_mask = ~is_cloud
+        else:
+            raise ValueError(f"Unknown method: {method}. Use 'qa60' or 'scl'.")
+
+        masked_bands = []
+        for band_data in data_bands:
+            masked = band_data.copy()
+            masked[~clear_mask] = np.nan
+            masked_bands.append(masked)
+
+        meta.update(count=len(masked_bands), dtype='float32', nodata=np.nan)
+
+        with rasterio.open(output_file, 'w', **meta) as dst:
+            for idx, bd in enumerate(masked_bands, 1):
+                dst.write(bd, idx)
+
+    return output_file
+
+
+# ============================================================================
+# Texture Features (GLCM)
+# ============================================================================
+
+def texture(input_raster, output_file, band=1, distances=[1], angles=[0],
+            properties=['contrast', 'homogeneity', 'energy', 'correlation']):
+    """
+    Computes GLCM texture features from a raster band.
+
+    Parameters:
+    - input_raster (str): Path to the input raster.
+    - output_file (str): Path to save the multi-band texture raster.
+    - band (int): Band number to compute texture on.
+    - distances (list): Pixel pair distances.
+    - angles (list): Pixel pair angles in radians.
+    - properties (list): GLCM properties ('contrast', 'homogeneity', 'energy', 'correlation', 'dissimilarity', 'ASM').
+
+    Returns:
+    - str: Path to the output texture raster.
+    """
+    try:
+        from skimage.feature import graycomatrix, graycoprops
+    except ImportError:
+        raise ImportError("scikit-image is required. Install with: pip install scikit-image")
+
+    with rasterio.open(input_raster) as src:
+        data = src.read(band).astype(np.float64)
+        meta = src.meta.copy()
+        nodata = src.nodata
+
+    if nodata is not None:
+        valid_mask = data != nodata
+    else:
+        valid_mask = ~np.isnan(data)
+
+    valid_data = data[valid_mask]
+    if len(valid_data) == 0:
+        raise ValueError("No valid pixels found.")
+
+    dmin, dmax = np.nanmin(valid_data), np.nanmax(valid_data)
+    if dmax == dmin:
+        scaled = np.zeros_like(data, dtype=np.uint8)
+    else:
+        scaled = np.where(valid_mask,
+                          ((data - dmin) / (dmax - dmin) * 255).astype(np.uint8), 0)
+
+    h, w = scaled.shape
+    window_size = 7
+    half = window_size // 2
+    padded = np.pad(scaled, half, mode='constant', constant_values=0)
+
+    texture_bands = []
+    texture_names = []
+    for prop in properties:
+        result = np.full((h, w), np.nan, dtype=np.float32)
+        for y in range(h):
+            for x in range(w):
+                window = padded[y:y + window_size, x:x + window_size]
+                if np.std(window) == 0:
+                    result[y, x] = 0
+                    continue
+                glcm = graycomatrix(window, distances=distances, angles=angles,
+                                    levels=256, symmetric=True, normed=True)
+                result[y, x] = float(np.mean(graycoprops(glcm, prop)))
+        texture_bands.append(result)
+        texture_names.append(prop)
+
+    meta.update(count=len(texture_bands), dtype='float32', nodata=np.nan)
+
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        for idx, (bd, name) in enumerate(zip(texture_bands, texture_names), 1):
+            dst.write(bd, idx)
+            dst.set_band_description(idx, name)
+
+    return output_file
+
+
+# ============================================================================
+# Image Classification
+# ============================================================================
+
+def classify(input_raster, output_file, method='randomforest', n_clusters=5,
+             training_shp=None, label_column=None, bands=None):
+    """
+    Classifies a raster image.
+
+    Parameters:
+    - input_raster (str): Path to the input multi-band raster.
+    - output_file (str): Path to save the classified raster.
+    - method (str): 'kmeans' (unsupervised) or 'randomforest' (supervised).
+    - n_clusters (int): Number of clusters for K-Means.
+    - training_shp (str): Training shapefile for supervised classification.
+    - label_column (str): Column with class labels.
+    - bands (list): Band numbers to use. None = all bands.
+
+    Returns:
+    - str: Path to the output classified raster.
+    """
+    with rasterio.open(input_raster) as src:
+        if bands is None:
+            bands = list(range(1, src.count + 1))
+        band_data = [src.read(b).astype(np.float32) for b in bands]
+        stack_data = np.stack(band_data, axis=-1)
+        meta = src.meta.copy()
+        nodata = src.nodata
+
+    h, w, num_bands = stack_data.shape
+
+    if nodata is not None:
+        valid_mask = np.all(stack_data != nodata, axis=-1)
+    else:
+        valid_mask = np.all(np.isfinite(stack_data), axis=-1)
+
+    flat_data = stack_data[valid_mask]
+
+    if method == 'kmeans':
+        from sklearn.cluster import KMeans
+
+        max_samples = 50000
+        if len(flat_data) > max_samples:
+            idx = np.random.choice(len(flat_data), max_samples, replace=False)
+            sample_data = flat_data[idx]
+        else:
+            sample_data = flat_data
+
+        kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
+        kmeans.fit(sample_data)
+        labels = kmeans.predict(flat_data)
+
+    elif method == 'randomforest':
+        from sklearn.ensemble import RandomForestClassifier
+
+        if training_shp is None or label_column is None:
+            raise ValueError("training_shp and label_column required for supervised classification.")
+
+        gdf = gpd.read_file(training_shp)
+        train_labels = gdf[label_column].values
+
+        train_features = []
+        with rasterio.open(input_raster) as src:
+            for geom in gdf.geometry:
+                coords = [(geom.x, geom.y)] if geom.geom_type == 'Point' else [(geom.centroid.x, geom.centroid.y)]
+                vals = list(src.sample(coords))[0]
+                train_features.append(vals[:num_bands])
+
+        train_features = np.array(train_features)
+
+        clf = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
+        clf.fit(train_features, train_labels)
+        labels = clf.predict(flat_data)
+    else:
+        raise ValueError(f"Unknown method: {method}. Use 'kmeans' or 'randomforest'.")
+
+    result = np.full((h, w), np.nan, dtype=np.float32)
+    result[valid_mask] = labels.astype(np.float32)
+
+    meta.update(count=1, dtype='float32', nodata=np.nan)
+
+    with rasterio.open(output_file, 'w', **meta) as dst:
+        dst.write(result, 1)
+
+    return output_file
+
+
+# ============================================================================
+# ML Training Data Preparation
+# ============================================================================
+
+def sample(input_raster, shp, output_csv=None, label_column=None, all_touched=False):
+    """
+    Extracts raster pixel values at vector locations for ML training.
+
+    Parameters:
+    - input_raster (str): Path to the multi-band raster.
+    - shp (str): Path to the shapefile with training points.
+    - output_csv (str, optional): Path to save the output CSV.
+    - label_column (str, optional): Column with class labels.
+
+    Returns:
+    - pandas.DataFrame: DataFrame with pixel values and labels.
+    """
+    gdf = gpd.read_file(shp)
+
+    with rasterio.open(input_raster) as src:
+        num_bands = src.count
+        band_names = []
+        for i in range(num_bands):
+            desc = src.descriptions[i]
+            band_names.append(desc if desc else f'B{i+1}')
+
+        rows = []
+        for _, row in gdf.iterrows():
+            geom = row.geometry
+            if geom.geom_type == 'Point':
+                coords = [(geom.x, geom.y)]
+                vals = list(src.sample(coords))[0]
+                record = {name: float(v) for name, v in zip(band_names, vals)}
+                if label_column and label_column in gdf.columns:
+                    record['label'] = row[label_column]
+                record['geometry_x'] = geom.x
+                record['geometry_y'] = geom.y
+                rows.append(record)
+
+    df = pd.DataFrame(rows)
+    if output_csv:
+        df.to_csv(output_csv, index=False)
+
+    return df
+
+
+def train_test_split(csv_path, test_size=0.2, label_column='label', random_state=42):
+    """
+    Splits a sample CSV into training and test sets.
+
+    Returns:
+    - tuple: (train_df, test_df)
+    """
+    from sklearn.model_selection import train_test_split as sklearn_split
+
+    df = pd.read_csv(csv_path)
+    train, test = sklearn_split(df, test_size=test_size, random_state=random_state,
+                                 stratify=df[label_column] if label_column in df.columns else None)
+    return train, test
+
+
+def thumbnail(input_raster, output_png, bands=(1, 2, 3), size=(512, 512), brightness_factor=4):
+    """
+    Creates a quick thumbnail PNG from a raster.
+
+    Parameters:
+    - input_raster (str): Path to the input raster.
+    - output_png (str): Path to save the PNG.
+    - bands (tuple): Band indices for RGB.
+    - size (tuple): Output (width, height).
+    - brightness_factor (float): Brightness multiplier.
+
+    Returns:
+    - str: Path to the output PNG.
+    """
+    try:
+        from PIL import Image
+    except ImportError:
+        raise ImportError("Pillow is required. Install with: pip install Pillow")
+
+    with rasterio.open(input_raster) as src:
+        data = src.read(bands).astype(np.float32)
+
+    channels = []
+    for i in range(data.shape[0]):
+        band = data[i]
+        valid = band[~np.isnan(band)]
+        if len(valid) == 0:
+            channels.append(np.zeros_like(band, dtype=np.uint8))
+            continue
+        pmin = np.percentile(valid, 2)
+        pmax = np.percentile(valid, 98)
+        norm = (band - pmin) / (pmax - pmin) if pmax > pmin else np.zeros_like(band)
+        norm = np.clip(norm * brightness_factor, 0, 1)
+        channels.append((norm * 255).astype(np.uint8))
+
+    rgb = np.stack(channels, axis=-1)
+    rgb = np.nan_to_num(rgb, nan=0).astype(np.uint8)
+
+    img = Image.fromarray(rgb)
+    img = img.resize(size, Image.LANCZOS)
+    img.save(output_png)
+
+    return output_png
