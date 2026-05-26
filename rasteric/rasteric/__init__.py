@@ -67,7 +67,7 @@ from .raster import (
 from .utils import fix_path, get_files
 from .sen2 import process_sen2, upscale
 
-__version__ = "2.1.2"
+__version__ = "2.2.0"
 __all__ = [
     # Path utilities
     "convpath",
