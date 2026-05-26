@@ -2027,17 +2027,17 @@ def pansharpen(ms_raster, pan_raster, output_raster, method='brovey'):
 
     ms_resampled = np.empty((n_bands, pan_shape[0], pan_shape[1]), dtype=np.float64)
     for i in range(n_bands):
-        ms_resampled[i] = np.array(
-            rasterio.warp.reproject(
-                ms_data[i],
-                dst_shape=pan_shape,
-                src_transform=ms_transform,
-                dst_transform=pan_transform,
-                src_crs=ms_src.crs,
-                dst_crs=pan_crs,
-                resampling=Resampling.bilinear
-            )[0]
+        dst = np.empty(pan_shape, dtype=np.float64)
+        _rasterio_reproject(
+            source=ms_data[i],
+            destination=dst,
+            src_transform=ms_transform,
+            dst_transform=pan_transform,
+            src_crs=ms_src.crs,
+            dst_crs=pan_crs,
+            resampling=Resampling.bilinear
         )
+        ms_resampled[i] = dst
 
     # Pan-sharpening
     if method == 'brovey':
