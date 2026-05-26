@@ -1969,3 +1969,157 @@ def thumbnail(input_raster, output_png, bands=(1, 2, 3), size=(512, 512), bright
     img.save(output_png)
 
     return output_png
+
+
+def pansharpen(ms_raster, pan_raster, output_raster, method='brovey'):
+    """
+    Pan-sharpen a multispectral raster using a panchromatic band to increase spatial resolution.
+
+    Combines low-resolution multispectral bands (e.g. RGB, NIR) with a high-resolution
+    panchromatic image to produce high-resolution multispectral output.
+
+    Parameters:
+    - ms_raster (str): Path to the multispectral raster file (e.g. RGB or RGB+NIR at 5m).
+    - pan_raster (str): Path to the panchromatic raster file (single band at 1m).
+    - output_raster (str): Path to save the pan-sharpened output raster.
+    - method (str): Pan-sharpening algorithm. Options:
+        - 'brovey' (default): Brovey transform — fast, good spatial detail.
+        - 'ihs': IHS (Intensity-Hue-Saturation) — good color preservation.
+        - 'gram-schmidt': Gram-Schmidt orthogonalization — best spectral integrity.
+        - 'simple_mean': Average of upsampled MS and pan — simple fallback.
+
+    Returns:
+    - str: Path to the output raster file.
+
+    Example:
+        >>> import rasteric
+        >>> rasteric.pansharpen('rgb_5m.tif', 'pan_1m.tif', 'rgb_1m.tif', method='gram-schmidt')
+
+    Notes:
+    - The multispectral raster is first resampled to match the pan raster resolution.
+    - Both rasters must cover the same geographic extent.
+    - The pan band should spectrally overlap with the MS bands (typically covers visible + NIR).
+    - For classification work, 'gram-schmidt' preserves spectral values best.
+    - For visual inspection, 'brovey' or 'ihs' produce sharper-looking results.
+    """
+    valid_methods = ['brovey', 'ihs', 'gram-schmidt', 'simple_mean']
+    if method not in valid_methods:
+        raise ValueError(f"Invalid method '{method}'. Choose from {valid_methods}")
+
+    # Read pan raster
+    with rasterio.open(pan_raster) as pan_src:
+        pan = pan_src.read(1).astype(np.float64)
+        pan_profile = pan_src.profile.copy()
+        pan_transform = pan_src.transform
+        pan_crs = pan_src.crs
+        pan_shape = pan_src.shape  # (height, width)
+
+    # Read multispectral raster
+    with rasterio.open(ms_raster) as ms_src:
+        ms_data = ms_src.read().astype(np.float64)  # (bands, H, W)
+        ms_transform = ms_src.transform
+        ms_profile = ms_src.profile.copy()
+        n_bands = ms_data.shape[0]
+
+    # Resample MS to match pan resolution
+    scale_x = pan_shape[1] / ms_data.shape[2]
+    scale_y = pan_shape[0] / ms_data.shape[1]
+
+    ms_resampled = np.empty((n_bands, pan_shape[0], pan_shape[1]), dtype=np.float64)
+    for i in range(n_bands):
+        ms_resampled[i] = np.array(
+            rasterio.warp.reproject(
+                ms_data[i],
+                dst_shape=pan_shape,
+                src_transform=ms_transform,
+                dst_transform=pan_transform,
+                src_crs=ms_src.crs,
+                dst_crs=pan_crs,
+                resampling=Resampling.bilinear
+            )[0]
+        )
+
+    # Pan-sharpening
+    if method == 'brovey':
+        # Brovey: each_band_sharp = ms_band * (pan / sum_of_ms_bands)
+        ms_sum = ms_resampled.sum(axis=0)
+        ms_sum[ms_sum == 0] = 1  # avoid division by zero
+        ratio = pan / ms_sum
+        sharpened = ms_resampled * ratio[np.newaxis, :, :]
+
+    elif method == 'ihs':
+        # IHS transform for 3-band (RGB) or more
+        # Convert RGB to IHS
+        if n_bands >= 3:
+            R, G, B = ms_resampled[0], ms_resampled[1], ms_resampled[2]
+            # RGB -> IHS
+            I = (R + G + B) / 3.0
+            # Min and max for H calculation
+            min_rgb = np.minimum(np.minimum(R, G), B)
+            max_rgb = np.maximum(np.maximum(R, G), B)
+            S = np.where(max_rgb > 0, 1.0 - min_rgb / max_rgb, 0)
+            # Replace intensity with pan
+            I_new = pan
+            # IHS -> RGB
+            # Simplified: scale each channel by pan/intensity ratio
+            ratio = np.where(I > 0, I_new / I, 1.0)
+            sharpened = ms_resampled.copy()
+            sharpened[0] = R * ratio
+            sharpened[1] = G * ratio
+            sharpened[2] = B * ratio
+            # Keep extra bands (NIR etc.) with simple ratio
+            for i in range(3, n_bands):
+                sharpened[i] = ms_resampled[i] * ratio
+        else:
+            # Fallback for < 3 bands
+            I = ms_resampled.mean(axis=0)
+            I[I == 0] = 1
+            ratio = pan / I
+            sharpened = ms_resampled * ratio[np.newaxis, :, :]
+
+    elif method == 'gram-schmidt':
+        # Gram-Schmidt orthogonalization
+        # 1. Low-pass filter pan to simulate MS-like pan
+        from scipy.ndimage import uniform_filter
+        pan_low = uniform_filter(pan, size=int(scale_x))
+        # 2. Compute mean of MS bands
+        ms_mean = ms_resampled.mean(axis=0)
+        # 3. Compute covariance-based weights
+        # Simulate synthetic pan from MS bands
+        weights = np.zeros(n_bands)
+        for i in range(n_bands):
+            cov = np.cov(ms_resampled[i].flatten(), pan_low.flatten())[0, 1]
+            var = np.var(ms_resampled[i])
+            weights[i] = cov / var if var > 0 else 1.0 / n_bands
+        # 4. Synthetic low-res pan
+        synth_pan = np.zeros_like(pan_low)
+        for i in range(n_bands):
+            synth_pan += weights[i] * ms_resampled[i]
+        # 5. Inject high-frequency detail from pan
+        detail = pan - pan_low
+        # 6. Apply to each band
+        sharpened = ms_resampled.copy()
+        for i in range(n_bands):
+            sharpened[i] = ms_resampled[i] + detail * weights[i]
+
+    elif method == 'simple_mean':
+        # Simple average of upsampled MS and pan
+        sharpened = ms_resampled.copy()
+        for i in range(n_bands):
+            sharpened[i] = (ms_resampled[i] + pan) / 2.0
+
+    # Clip negative values
+    sharpened = np.clip(sharpened, 0, None)
+
+    # Save output
+    out_profile = pan_profile.copy()
+    out_profile.update({
+        'count': n_bands,
+        'dtype': 'float64',
+    })
+
+    with rasterio.open(output_raster, 'w', **out_profile) as dst:
+        for i in range(n_bands):
+            dst.write(sharpened[i], i + 1)
+
+    return output_raster

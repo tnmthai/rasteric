@@ -61,11 +61,13 @@ from .raster import (
     train_test_split,
     # Thumbnail
     thumbnail,
+    # Pan-sharpening
+    pansharpen,
 )
 from .utils import fix_path, get_files
 from .sen2 import process_sen2, upscale
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __all__ = [
     # Path utilities
     "convpath",
@@ -125,6 +127,8 @@ __all__ = [
     "train_test_split",
     # Thumbnail
     "thumbnail",
+    # Pan-sharpening
+    "pansharpen",
     # Utilities
     "fix_path",
     "get_files",
