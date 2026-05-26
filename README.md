@@ -35,6 +35,7 @@ Dependencies are installed automatically:
 - Geospatial machine learning data preparation
 - Time-series crop monitoring
 - Change detection
+- Pan-sharpening (spatial resolution enhancement)
 
 ## Quick Start
 
@@ -57,6 +58,9 @@ calc('(B8 - B4) / (B8 + B4)', inputs={'B8': 'nir.tif', 'B4': 'red.tif'}, output=
 
 # Change detection
 result = change_detect('ndvi_jan.tif', 'ndvi_jul.tif', 'change.tif', threshold=0.2)
+
+# Pan-sharpen: boost RGB from 5m to 1m using panchromatic band
+rasteric.pansharpen('rgb_5m.tif', 'pan_1m.tif', 'rgb_1m.tif', method='gram-schmidt')
 
 # Time-series
 df = timeseries('ndvi_folder/', output_csv='ndvi_ts.csv')
@@ -158,6 +162,25 @@ df = sample('sentinel2.tif', 'training.shp', 'samples.csv', label_column='class'
 | Function | Description |
 |---|---|
 | `convras(raster, out_shp)` | Raster to vector polygons |
+
+### Pan-sharpening
+
+| Function | Description |
+|---|---|
+| `pansharpen(ms_raster, pan_raster, output, method)` | Increase MS resolution using pan band |
+
+```python
+import rasteric
+
+# Pan-sharpen RGB (5m) using panchromatic (1m) → output 1m
+rasteric.pansharpen('rgb_5m.tif', 'pan_1m.tif', 'rgb_1m.tif', method='gram-schmidt')
+```
+
+**Methods:**
+- `brovey` — Brovey Transform, sharpest spatial detail
+- `ihs` — IHS (Intensity-Hue-Saturation), good color preservation
+- `gram-schmidt` — best spectral integrity (recommended for classification)
+- `simple_mean` — simple average fallback
 
 ### Utilities
 
