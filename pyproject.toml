@@ -1,3 +1,60 @@
 [build-system]
-requires = ['setuptools>=42', 'rasterio']
-build-backend = 'setuptools.build_meta'
+requires = ["setuptools>=64.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rasteric"
+version = "2.2.0"
+description = "A Python geospatial library for raster preprocessing, analysis, visualization, and modeling"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Thai Tran", email = "me@tnmthai.com"}
+]
+keywords = ["geospatial", "raster", "gis", "remote-sensing", "sentinel-2"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = [
+    "rasterio>=1.0",
+    "matplotlib>=3.0",
+    "shapely>=1.7",
+    "geopandas>=0.9",
+    "numpy>=1.18",
+    "pandas>=1.0",
+    "scikit-learn>=0.24",
+    "scikit-image",
+    "Pillow",
+    "rasterstats",
+    "scipy",
+]
+
+[project.urls]
+Homepage = "https://github.com/tnmthai/rasteric"
+Repository = "https://github.com/tnmthai/rasteric"
+"Bug Tracker" = "https://github.com/tnmthai/rasteric/issues"
+
+[project.scripts]
+rasteric = "rasteric.utils:main"
+
+[tool.setuptools.packages.find]
+where = ["rasteric"]
+
+[tool.setuptools.package-dir]
+"" = "rasteric"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+
+[tool.ruff]
+target-version = "py38"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

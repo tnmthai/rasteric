@@ -1,26 +1,2 @@
-from setuptools import find_packages, setup
-setup(
-    name='rasteric',
-    packages=find_packages(include=['rasteric']),
-    version='2.2.0',
-    description='A Python geospatial library for raster preprocessing, analysis, visualization, and modeling',
-    author='Thai Tran',
-    license='MIT',
-    python_requires='>=3.8',
-    install_requires=[
-        'rasterio>=1.0',
-        'matplotlib>=3.0',
-        'shapely>=1.7',
-        'geopandas>=0.9',
-        'numpy>=1.18',
-        'pandas>=1.0',
-        'scikit-learn>=0.24',
-        'scikit-image',
-        'Pillow',
-        'rasterstats',
-        'scipy',
-    ],
-    setup_requires=['pytest-runner'],
-    tests_require=['pytest==4.4.1'],
-    test_suite='tests',
-)
+from setuptools import setup
+setup()

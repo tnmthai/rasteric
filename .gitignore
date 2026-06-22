@@ -151,3 +151,30 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 .pypirc
+
+# macOS .DS_Store
+.DS_Store
+
+# Binary test data
+*.tif
+*.tiff
+*.jp2
+
+# Shapefiles / vector data
+*.shp
+*.dbf
+*.prj
+*.shx
+*.qix
+
+# Data CSVs
+*.csv
+
+# Notebooks
+*.ipynb
+
+# Old build artifacts
+old/
+
+# PNG screenshots
+*.png

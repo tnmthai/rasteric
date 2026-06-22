@@ -111,7 +111,7 @@ def plot(file, bands=(3, 2, 1), cmap='viridis', title='Raster photo', ax=None, b
         vmax = np.max(brightened_data)
 
     # Plot the raster data with calculated vmin and vmax
-    show(brightened_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
+    return show(brightened_data, cmap=cmap, title=title, ax=ax, vmin=vmin, vmax=vmax)
 
 def contour(file):
     """
@@ -1677,7 +1677,10 @@ def cloudmask(input_raster, output_file, method='qa60', cloud_band=None):
         cloud_data = src.read(cloud_band)
 
         if method == 'qa60':
-            is_cloud = ((cloud_data & (1 << 10)) > 0) | ((cloud_data & (1 << 11)) > 0)
+            # QA60 uses bit 10 and 11 for cloud/cloud-shadow
+            # Ensure integer type for bitwise ops
+            cloud_int = cloud_data.astype(np.uint16)
+            is_cloud = ((cloud_int & (1 << 10)) > 0) | ((cloud_int & (1 << 11)) > 0)
             clear_mask = ~is_cloud
         elif method == 'scl':
             cloud_classes = [3, 8, 9, 10]
