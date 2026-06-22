@@ -178,3 +178,10 @@ old/
 
 # PNG screenshots
 *.png
+
+# Build artifacts
+dist/
+*.egg-info/
+**/*.egg-info/
+build/
+.pytest_cache/

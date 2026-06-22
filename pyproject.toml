@@ -8,14 +8,13 @@ version = "2.2.0"
 description = "A Python geospatial library for raster preprocessing, analysis, visualization, and modeling"
 readme = "README.md"
 requires-python = ">=3.8"
-license = {text = "MIT"}
+license = "MIT"
 authors = [
     {name = "Thai Tran", email = "me@tnmthai.com"}
 ]
 keywords = ["geospatial", "raster", "gis", "remote-sensing", "sentinel-2"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: GIS",
