@@ -4,10 +4,22 @@ authors:
   - family-names: Tran
     given-names: Thai
     email: me@tnmthai.com
-    orcid: https://orcid.org/0000-0000-0000-0000
+    orcid: https://orcid.org/0009-0008-0267-0118
 title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
 version: 2.2.0
 date-released: 2026-06-23
+doi: 10.5281/zenodo.20804669
 url: "https://github.com/tnmthai/rasteric"
 license: MIT
 repository-code: "https://github.com/tnmthai/rasteric"
+preferred-citation:
+  type: software
+  authors:
+    - family-names: Tran
+      given-names: Thai
+      email: me@tnmthai.com
+  title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
+  version: 2.2.0
+  doi: 10.5281/zenodo.20804669
+  date-released: 2026-06-23
+  url: "https://github.com/tnmthai/rasteric"
