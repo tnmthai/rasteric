@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.8"
 license = "MIT"
 authors = [
-    {name = "Thai Tran", email = "me@tnmthai.com"}
+    {name = "Tran-Nguyen Minh-Thai", email = "me@tnmthai.com"}
 ]
 keywords = ["geospatial", "raster", "gis", "remote-sensing", "sentinel-2"]
 classifiers = [

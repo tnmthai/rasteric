@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use Rasteric in your research, please cite it as below."
 authors:
-  - family-names: Tran
-    given-names: Thai
+  - family-names: Tran-Nguyen
+    given-names: Minh-Thai
     email: me@tnmthai.com
     orcid: https://orcid.org/0000-0002-3761-7499
 title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
@@ -15,8 +15,8 @@ repository-code: "https://github.com/tnmthai/rasteric"
 preferred-citation:
   type: software
   authors:
-    - family-names: Tran
-      given-names: Thai
+    - family-names: Tran-Nguyen
+      given-names: Minh-Thai
       email: me@tnmthai.com
   title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
   version: 2.2.0

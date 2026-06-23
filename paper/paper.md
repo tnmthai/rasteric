@@ -10,7 +10,7 @@ tags:
   - image classification
   - Sentinel-2
 authors:
-  - name: Thai Tran
+  - name: Tran-Nguyen Minh-Thai
     orcid: 0000-0002-3761-7499
     affiliation: 1
 affiliations:
