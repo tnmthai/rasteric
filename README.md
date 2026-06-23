@@ -54,7 +54,7 @@ evi('sentinel2.tif', 'evi.tif', nir_band=4, red_band=3, blue_band=2)
 mosaic('tiles/', 'merged.tif')
 
 # Band math
-calc('(B8 - B4) / (B8 + B4)', inputs={'B8': 'nir.tif', 'B4': 'red.tif'}, output='ndvi.tif')
+calc('(B8 - B4) / (B8 + B4)', inputs={'B8': 'nir.tif', 'B4': 'red.tif'}, output_file='ndvi.tif')
 
 # Change detection
 result = change_detect('ndvi_jan.tif', 'ndvi_jul.tif', 'change.tif', threshold=0.2)

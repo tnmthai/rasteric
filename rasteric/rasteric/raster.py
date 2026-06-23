@@ -1045,9 +1045,9 @@ def evi(raster_file, output_file, nir_band=4, red_band=3, blue_band=2, G=2.5, C1
     - str: Path to the output EVI raster file.
     """
     with rasterio.open(raster_file) as src:
-        nir = src.read(nir_band).astype(np.float32)
-        red = src.read(red_band).astype(np.float32)
-        blue = src.read(blue_band).astype(np.float32)
+        nir = src.read(nir_band).astype(np.float32).copy()
+        red = src.read(red_band).astype(np.float32).copy()
+        blue = src.read(blue_band).astype(np.float32).copy()
 
         numerator = nir - red
         denominator = nir + C1 * red - C2 * blue + L
@@ -1084,8 +1084,8 @@ def savi(raster_file, output_file, nir_band=4, red_band=3, L=0.5):
     - str: Path to the output SAVI raster file.
     """
     with rasterio.open(raster_file) as src:
-        nir = src.read(nir_band).astype(np.float32)
-        red = src.read(red_band).astype(np.float32)
+        nir = src.read(nir_band).astype(np.float32).copy()
+        red = src.read(red_band).astype(np.float32).copy()
 
         savi_data = ((nir - red) / (nir + red + L)) * (1 + L)
         savi_data = np.clip(savi_data, -1, 1)
@@ -1123,8 +1123,8 @@ def ndwi(raster_file, output_file, green_band=3, swir_band=11):
     - str: Path to the output NDWI raster file.
     """
     with rasterio.open(raster_file) as src:
-        green = src.read(green_band).astype(np.float32)
-        swir = src.read(swir_band).astype(np.float32)
+        green = src.read(green_band).astype(np.float32).copy()
+        swir = src.read(swir_band).astype(np.float32).copy()
 
         ndwi_data = (green - swir) / (green + swir)
         ndwi_data = np.clip(ndwi_data, -1, 1)
@@ -1159,8 +1159,8 @@ def gndvi(raster_file, output_file, nir_band=4, green_band=3):
     - str: Path to the output GNDVI raster file.
     """
     with rasterio.open(raster_file) as src:
-        nir = src.read(nir_band).astype(np.float32)
-        green = src.read(green_band).astype(np.float32)
+        nir = src.read(nir_band).astype(np.float32).copy()
+        green = src.read(green_band).astype(np.float32).copy()
 
         gndvi_data = (nir - green) / (nir + green)
         gndvi_data = np.clip(gndvi_data, -1, 1)
@@ -1198,8 +1198,8 @@ def ndmi(raster_file, output_file, nir_band=8, swir_band=11):
     - str: Path to the output NDMI raster file.
     """
     with rasterio.open(raster_file) as src:
-        nir = src.read(nir_band).astype(np.float32)
-        swir = src.read(swir_band).astype(np.float32)
+        nir = src.read(nir_band).astype(np.float32).copy()
+        swir = src.read(swir_band).astype(np.float32).copy()
 
         ndmi_data = (nir - swir) / (nir + swir)
         ndmi_data = np.clip(ndmi_data, -1, 1)
@@ -1325,7 +1325,7 @@ def calc(expression, inputs, output_file, output_dtype='float32'):
     meta = None
     for var_name, file_path in var_map.items():
         with rasterio.open(file_path) as src:
-            data[var_name] = src.read(1).astype(np.float32)
+            data[var_name] = src.read(1).astype(np.float32).copy()
             if meta is None:
                 meta = src.meta.copy()
 
@@ -1340,7 +1340,7 @@ def calc(expression, inputs, output_file, output_dtype='float32'):
 
     # Write output
     meta.update(count=1, dtype=output_dtype, nodata=np.nan)
-    result = result.astype(output_dtype)
+    result = result.astype(output_dtype).copy()
     result[np.isinf(result)] = np.nan
 
     with rasterio.open(output_file, 'w', **meta) as dst:
@@ -1371,7 +1371,7 @@ def bandmath(input_file, equation, output_file, output_dtype='float32'):
         for i in range(1, src.count + 1):
             band_name = src.descriptions[i - 1] or f'B{i}'
             # Also map by number
-            data[f'B{i}'] = src.read(i).astype(np.float32)
+            data[f'B{i}'] = src.read(i).astype(np.float32).copy()
             if band_name and band_name != f'B{i}':
                 data[band_name] = data[f'B{i}']
 
@@ -1381,7 +1381,7 @@ def bandmath(input_file, equation, output_file, output_dtype='float32'):
         safe_expr = safe_expr.replace(var_name, f'data["{var_name}"]')
 
     result = eval(safe_expr, {'data': data, 'np': np, '__builtins__': {}})
-    result = result.astype(output_dtype)
+    result = result.astype(output_dtype).copy()
     result[np.isinf(result)] = np.nan
 
     meta.update(count=1, dtype=output_dtype, nodata=np.nan)
@@ -1423,7 +1423,7 @@ def fillnodata(input_raster, output_file, max_search_distance=100, smoothing_ite
         filled_bands = []
 
         for i in range(1, src.count + 1):
-            data = src.read(i).astype(np.float32)
+            data = src.read(i).astype(np.float32).copy()
             nodata = src.nodata
 
             if nodata is not None:
@@ -1451,7 +1451,7 @@ def fillnodata(input_raster, output_file, max_search_distance=100, smoothing_ite
                     if not np.any(new_pixels):
                         break
                     smoothed = uniform_filter(np.where(valid, filled, 0), size=3)
-                    count_filter = uniform_filter(valid.astype(np.float32), size=3)
+                    count_filter = uniform_filter(valid.astype(np.float32).copy(), size=3)
                     count_filter[count_filter == 0] = 1
                     neighbor_mean = smoothed / count_filter
                     filled[new_pixels] = neighbor_mean[new_pixels]
@@ -1549,7 +1549,7 @@ def timeseries(folder, output_csv=None, band=1, date_pattern=None, stat='mean'):
             date_val = basename
 
         with rasterio.open(f) as src:
-            data = src.read(band).astype(np.float32)
+            data = src.read(band).astype(np.float32).copy()
             if src.nodata is not None:
                 data = np.where(data == src.nodata, np.nan, data)
             val = float(stat_func(data))
@@ -1581,12 +1581,12 @@ def change_detect(image1, image2, output_file=None, method='difference', thresho
     - dict: Statistics about the change.
     """
     with rasterio.open(image1) as src1:
-        data1 = src1.read(1).astype(np.float32)
+        data1 = src1.read(1).astype(np.float32).copy()
         meta = src1.meta.copy()
         nodata1 = src1.nodata
 
     with rasterio.open(image2) as src2:
-        data2 = src2.read(1).astype(np.float32)
+        data2 = src2.read(1).astype(np.float32).copy()
         nodata2 = src2.nodata
 
     mask = np.zeros_like(data1, dtype=bool)
@@ -1672,7 +1672,7 @@ def cloudmask(input_raster, output_file, method='qa60', cloud_band=None):
         data_bands = []
         for i in range(1, num_bands + 1):
             if i != cloud_band:
-                data_bands.append(src.read(i).astype(np.float32))
+                data_bands.append(src.read(i).astype(np.float32).copy())
 
         cloud_data = src.read(cloud_band)
 
@@ -1805,7 +1805,7 @@ def classify(input_raster, output_file, method='randomforest', n_clusters=5,
     with rasterio.open(input_raster) as src:
         if bands is None:
             bands = list(range(1, src.count + 1))
-        band_data = [src.read(b).astype(np.float32) for b in bands]
+        band_data = [src.read(b).astype(np.float32).copy() for b in bands]
         stack_data = np.stack(band_data, axis=-1)
         meta = src.meta.copy()
         nodata = src.nodata
@@ -1858,7 +1858,7 @@ def classify(input_raster, output_file, method='randomforest', n_clusters=5,
         raise ValueError(f"Unknown method: {method}. Use 'kmeans' or 'randomforest'.")
 
     result = np.full((h, w), np.nan, dtype=np.float32)
-    result[valid_mask] = labels.astype(np.float32)
+    result[valid_mask] = labels.astype(np.float32).copy()
 
     meta.update(count=1, dtype='float32', nodata=np.nan)
 
@@ -1949,7 +1949,7 @@ def thumbnail(input_raster, output_png, bands=(1, 2, 3), size=(512, 512), bright
         raise ImportError("Pillow is required. Install with: pip install Pillow")
 
     with rasterio.open(input_raster) as src:
-        data = src.read(bands).astype(np.float32)
+        data = src.read(bands).astype(np.float32).copy()
 
     channels = []
     for i in range(data.shape[0]):
