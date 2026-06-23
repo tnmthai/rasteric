@@ -16,7 +16,7 @@ authors:
 affiliations:
   - name: College of Information and Communication Technology, Can Tho University, Viet Nam
     index: 1
-date: 23 June 2026
+date: 2026-06-23
 bibliography: paper.bib
 ---
 
