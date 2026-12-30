@@ -1,5 +1,6 @@
 """Tests for Rasteric."""
 
+import geopandas as gpd
 import numpy as np
 import pytest
 import rasterio
@@ -8,7 +9,7 @@ from rasterio.transform import from_bounds
 from rasteric import (
     ndvi, evi, savi, ndwi, gndvi, ndmi,
     pansharpen, classify, cloudmask, change_detect, timeseries,
-    stack, mosaic, stats, calc, bandmath,
+    stack, mosaic, stats, calc, bandmath, convras,
 )
 
 
@@ -309,3 +310,20 @@ class TestAdvanced:
                 dst.write(np.random.rand(10, 10).astype(np.float32), 1)
         df = timeseries(str(folder), output_csv=str(tmp_path / "ts.csv"))
         assert len(df) == 3
+
+
+class TestConvras:
+    def test_polygons_have_right_area_and_value(self, tmp_path):
+        data = np.zeros((50, 50), dtype=np.uint8)
+        data[5:20, 5:15] = 1
+        data[30:40, 30:45] = 2
+        tif, shp = tmp_path / "classes.tif", tmp_path / "classes.shp"
+        with rasterio.open(tif, "w", driver="GTiff", height=50, width=50, count=1,
+                           dtype=np.uint8, crs="EPSG:32648", nodata=0,
+                           transform=from_bounds(490000, 1019000, 491000, 1020000, 50, 50)) as dst:
+            dst.write(data, 1)
+        convras(str(tif), str(shp), field_name="class")
+        gdf = gpd.read_file(shp).sort_values("class")
+        assert gdf["class"].tolist() == [1, 2]
+        assert gdf.area.tolist() == pytest.approx([60000, 60000])
+        assert gdf.crs.to_epsg() == 32648

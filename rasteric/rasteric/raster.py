@@ -876,7 +876,7 @@ def convras(raster_file, output_shapefile, field_name='value'):
         # Generate shapes (polygons) from the raster data
         results = (
             {'properties': {field_name: v}, 'geometry': s}
-            for s, v in shapes(image, mask=mask, transform=transform)
+            for s, v in features.shapes(image, mask=mask, transform=transform)
         )
 
         # Convert results to a list of geometries
