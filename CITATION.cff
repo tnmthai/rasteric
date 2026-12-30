@@ -6,8 +6,8 @@ authors:
     email: me@tnmthai.com
     orcid: https://orcid.org/0000-0002-3761-7499
 title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
-version: 2.2.1
-date-released: 2026-06-23
+version: 2.2.2
+date-released: 2026-12-30
 doi: 10.5281/zenodo.20804669
 url: "https://github.com/tnmthai/rasteric"
 license: MIT
@@ -19,7 +19,7 @@ preferred-citation:
       given-names: Minh-Thai
       email: me@tnmthai.com
   title: "Rasteric: A Python Geospatial Library for Raster Preprocessing, Analysis, Visualization, and Modeling"
-  version: 2.2.1
+  version: 2.2.2
   doi: 10.5281/zenodo.20804669
-  date-released: 2026-06-23
+  date-released: 2026-12-30
   url: "https://github.com/tnmthai/rasteric"
